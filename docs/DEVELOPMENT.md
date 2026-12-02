@@ -23,7 +23,7 @@ and fixed. Read this before changing code. `AGENTS.md` contains the short checkl
   `claude-desk` so that existing app preferences (`~/.config/claude-desk/`) and user data are
   preserved.
 
-## 2. Stack and versions (0.4.4 — Electron + Native)
+## 2. Stack and versions (0.4.5 — Electron + Native)
 
 - Electron 45.2.1 (Node 24.22.x inside Electron).
 - React 19, TypeScript, Vite 8, electron-vite 6.

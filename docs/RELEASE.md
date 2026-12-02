@@ -81,14 +81,14 @@ secrets are added; on first launch use “More info → Run anyway” (Windows) 
 All channels share one three-part version and one tag:
 
 ```bash
-git tag -a v0.4.4 -m "3PI Desk for Claude Code v0.4.4"
-git push origin v0.4.4
+git tag -a v0.4.5 -m "3PI Desk for Claude Code v0.4.5"
+git push origin v0.4.5
 ```
 
 To rebuild an existing tag without moving it:
 
 ```bash
-gh workflow run release.yml -f tag=v0.4.4
+gh workflow run release.yml -f tag=v0.4.5
 ```
 
 Four-part tags are not release tags; the workflow warns and skips them.

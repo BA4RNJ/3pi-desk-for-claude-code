@@ -7,6 +7,15 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-03
+
+### Fixed
+
+- Bumped `tar` to 8.0.5 and `ws` to 8.23.1, and refreshed the lockfile so the MCP SDK resolves
+  `cross-spawn` to the patched 7.1.2 instead of 7.0.6. All three production advisories reported
+  by `npm audit --omit=dev` are cleared. `cross-spawn` 8 was not forced: it is ESM-only with no
+  default export and breaks the MCP SDK's CommonJS stdio transport.
+
 ## [0.4.4] - 2026-12-03
 
 ### Added
