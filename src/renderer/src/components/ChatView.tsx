@@ -51,6 +51,7 @@ interface ChatViewProps {
   onBranch: (messageId: string) => void
   onRegenerate: (messageId: string) => void
   onOpenFile: (path: string) => void
+  externalJumpTarget?: { id: string; token: number } | null
 }
 
 const QUICK_PROMPTS = [
@@ -156,7 +157,8 @@ export function ChatView({
   onWithdraw,
   onBranch,
   onRegenerate,
-  onOpenFile
+  onOpenFile,
+  externalJumpTarget
 }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -228,6 +230,18 @@ export function ChatView({
       target.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }
   }, [])
+
+  useEffect(() => {
+    if (!externalJumpTarget?.id) return
+    if (userOnly) {
+      setAtBottom(false)
+      atBottomRef.current = false
+      setPendingJumpId(externalJumpTarget.id)
+      onUserOnlyChange(false)
+    } else {
+      jumpToMessageInView(externalJumpTarget.id)
+    }
+  }, [externalJumpTarget, jumpToMessageInView, onUserOnlyChange, userOnly])
 
   useEffect(() => {
     if (matchedMessageIds.length === 0) {

@@ -1,4 +1,16 @@
-import { Clock, FolderTree, Gauge, Home, ListChecks, ListTodo, Search, Square, Zap } from 'lucide-react'
+import {
+  Clock,
+  Columns2,
+  FolderTree,
+  Gauge,
+  Home,
+  ListChecks,
+  ListTodo,
+  Radar,
+  Search,
+  Square,
+  Zap
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ContextUsage, ModelOption, TurnStats } from '../../../shared/types'
 import type { TabTask, TodoItem, TokenUsage } from '../types'
@@ -36,8 +48,13 @@ interface TopBarProps {
   tasks: TabTask[]
   todos: TodoItem[]
   running: boolean
+  splitActive?: boolean
+  canSplit?: boolean
   onOpenHome: () => void
   onOpenUsage: () => void
+  onOpenContextInspector?: () => void
+  onOpenMissionControl?: () => void
+  onToggleSplitView?: () => void
   onToggleFiles: () => void
   onOpenSearch: () => void
   filesOpen: boolean
@@ -58,8 +75,13 @@ export function TopBar({
   tasks,
   todos,
   running,
+  splitActive = false,
+  canSplit = false,
   onOpenHome,
   onOpenUsage,
+  onOpenContextInspector,
+  onOpenMissionControl,
+  onToggleSplitView,
   onToggleFiles,
   onOpenSearch,
   filesOpen,
@@ -112,6 +134,28 @@ export function TopBar({
         >
           <Home size={15} />
         </button>
+        {onOpenMissionControl && (
+          <button
+            type="button"
+            className="icon-button topbar-icon"
+            onClick={onOpenMissionControl}
+            title="多 Agent 并行驾驶舱"
+            aria-label="多 Agent 并行驾驶舱"
+          >
+            <Radar size={15} />
+          </button>
+        )}
+        {onToggleSplitView && (canSplit || splitActive) && (
+          <button
+            type="button"
+            className={`icon-button topbar-icon ${splitActive ? 'is-active' : ''}`}
+            onClick={onToggleSplitView}
+            title={splitActive ? '关闭双栏分屏' : '开启双栏并排分屏'}
+            aria-label={splitActive ? '关闭双栏分屏' : '开启双栏并排分屏'}
+          >
+            <Columns2 size={15} />
+          </button>
+        )}
         <button
           type="button"
           className="icon-button topbar-icon"
@@ -133,8 +177,8 @@ export function TopBar({
         <button
           type="button"
           className="stats-chip stats-button"
-          onClick={onOpenUsage}
-          title="查看用量与限额"
+          onClick={onOpenContextInspector || onOpenUsage}
+          title="上下文与内存透视台（点击剖析 Token 构成与热点）"
         >
           {(usageSummary.inputTokens > 0 || usageSummary.outputTokens > 0) && (
             <span>
@@ -149,11 +193,9 @@ export function TopBar({
             </span>
           )}
           {usageSummary.costUsd > 0 && <span>{formatCost(usageSummary.costUsd)}</span>}
-          {contextPercent !== undefined && (
-            <span className={contextPercent > 85 ? 'stats-warn' : ''}>
-              <Gauge size={12} /> {contextPercent}%
-            </span>
-          )}
+          <span className={contextPercent && contextPercent > 85 ? 'stats-warn' : ''}>
+            <Gauge size={12} /> {contextPercent !== undefined ? `${contextPercent}%` : '上下文'}
+          </span>
           {(running || workMs > 0 || stats?.durationMs !== undefined) && (
             <span className="work-timer" title="AI 工作时长">
               <Clock size={12} />

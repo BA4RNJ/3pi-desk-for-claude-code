@@ -1027,10 +1027,10 @@ export function useDesk() {
     publish(tab)
   }, [applyState, persistChatSettings, publish])
 
-  const sendMessage = useCallback(
-    async (text: string, attachments: Attachment[] = []) => {
+  const sendMessageToTab = useCallback(
+    async (tabId: string, text: string, attachments: Attachment[] = []) => {
       if (!booted) return
-      const tab = tabsRef.current.get(activeTabIdRef.current)
+      const tab = tabsRef.current.get(tabId)
       if (!tab) return
       if (startingTabs.current.has(tab.id)) return
       const trimmed = text.trim()
@@ -1112,15 +1112,26 @@ export function useDesk() {
     [booted, ensureSession, publish, pushNotice, schedulePublish, updateTitleFromMessages]
   )
 
-  const stop = useCallback(async () => {
-    const tab = tabsRef.current.get(activeTabIdRef.current)
-    if (!tab) return
-    try {
-      await window.desk.interrupt(tab.id)
-    } catch (error) {
-      pushNotice(tab, `停止失败：${errorText(error)}`, 'error')
-    }
-  }, [pushNotice])
+  const sendMessage = useCallback(
+    async (text: string, attachments: Attachment[] = []) =>
+      sendMessageToTab(activeTabIdRef.current, text, attachments),
+    [sendMessageToTab]
+  )
+
+  const stopTab = useCallback(
+    async (tabId: string) => {
+      const tab = tabsRef.current.get(tabId)
+      if (!tab) return
+      try {
+        await window.desk.interrupt(tab.id)
+      } catch (error) {
+        pushNotice(tab, `停止失败：${errorText(error)}`, 'error')
+      }
+    },
+    [pushNotice]
+  )
+
+  const stop = useCallback(async () => stopTab(activeTabIdRef.current), [stopTab])
 
   const newChat = useCallback(
     (nextCwd?: string) => {
@@ -2160,7 +2171,9 @@ export function useDesk() {
     pickProject,
     selectSession,
     sendMessage,
+    sendMessageToTab,
     stop,
+    stopTab,
     stopTask,
     renameSession,
     forkSession,

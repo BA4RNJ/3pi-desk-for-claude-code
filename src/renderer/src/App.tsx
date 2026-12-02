@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Menu } from 'lucide-react'
+import { ArrowLeftRight, Columns2, Menu, X } from 'lucide-react'
 import type {
   Attachment,
   AttachmentFailure,
@@ -7,7 +7,7 @@ import type {
   PermissionMode,
   SessionInfo
 } from '../../shared/types'
-import type { TodoItem } from './types'
+import type { TabView, TodoItem } from './types'
 import { basename } from './lib/format'
 import { fileToAttachment } from './lib/files'
 import { setI18nLanguage, startI18n } from './i18n'
@@ -22,10 +22,12 @@ import {
 import { Composer } from './components/Composer'
 import { ComposerControls, type ChatViewMode } from './components/ComposerControls'
 import { ConfirmDialog } from './components/ConfirmDialog'
+import { ContextInspectorDialog } from './components/ContextInspectorDialog'
 import { CopySessionDialog } from './components/CopySessionDialog'
 import { FilePanel } from './components/FilePanel'
 import { FilePreviewDialog } from './components/FilePreviewDialog'
 import { HomeView } from './components/HomeView'
+import { MissionControlView } from './components/MissionControlView'
 import { PermissionBar } from './components/PermissionBar'
 import { ProjectView } from './components/ProjectView'
 import { QuestionBar } from './components/QuestionBar'
@@ -73,22 +75,21 @@ export default function App() {
     },
     []
   )
-  const activeComposer = composerAttachments[activeTabId] || {
-    attachments: [],
-    errors: []
-  }
-  const updateComposerAttachments = useCallback(
-    (patch: Partial<{ attachments: Attachment[]; errors: AttachmentFailure[] }>) => {
-      if (!activeTabId) return
+  const updateTabComposerAttachments = useCallback(
+    (
+      tabId: string,
+      patch: Partial<{ attachments: Attachment[]; errors: AttachmentFailure[] }>
+    ) => {
+      if (!tabId) return
       setComposerAttachments((previous) => ({
         ...previous,
-        [activeTabId]: {
-          ...(previous[activeTabId] || { attachments: [], errors: [] }),
+        [tabId]: {
+          ...(previous[tabId] || { attachments: [], errors: [] }),
           ...patch
         }
       }))
     },
-    [activeTabId]
+    []
   )
   const [viewMode, setViewMode] = useState<ChatViewMode>(() =>
     localStorage.getItem('3pi-chat-view') === 'compact' ? 'compact' : 'detail'
@@ -97,8 +98,17 @@ export default function App() {
     () => localStorage.getItem('3pi-user-only') === 'true'
   )
   const [deskView, setDeskView] = useState<
-    { kind: 'home' } | { kind: 'project'; cwd: string } | { kind: 'chat' }
+    | { kind: 'home' }
+    | { kind: 'project'; cwd: string }
+    | { kind: 'chat' }
+    | { kind: 'mission' }
   >({ kind: 'home' })
+  const [splitTabId, setSplitTabId] = useState<string | null>(null)
+  const [contextInspectorOpen, setContextInspectorOpen] = useState(false)
+  const [externalJumpTarget, setExternalJumpTarget] = useState<{
+    id: string
+    token: number
+  } | null>(null)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('general')
   const [rewindTarget, setRewindTarget] = useState<string | null>(null)
   const [tagTarget, setTagTarget] = useState<SessionInfo | null>(null)
@@ -141,6 +151,9 @@ export default function App() {
     for (const id of Object.keys(composerTexts.current)) {
       if (!ids.has(id)) delete composerTexts.current[id]
     }
+    if (splitTabId && (!ids.has(splitTabId) || splitTabId === activeTabId)) {
+      setSplitTabId(null)
+    }
     setComposerAttachments((previous) => {
       const next = Object.fromEntries(
         Object.entries(previous).filter(([id]) => ids.has(id))
@@ -153,7 +166,7 @@ export default function App() {
       )
       return Object.keys(next).length === Object.keys(previous).length ? previous : next
     })
-  }, [desk.tabOrder])
+  }, [activeTabId, desk.tabOrder, splitTabId])
 
   useEffect(() => {
     if (projectSettingsInitialized.current || !desk.settings) return
@@ -184,9 +197,11 @@ export default function App() {
         ? `${desk.language === 'zh' ? '项目' : 'Projects'} · 3PI Desk`
         : deskView.kind === 'project'
           ? `${basename(deskView.cwd)} · 3PI Desk`
-          : activeTab?.title
-            ? `${activeTab.title} · 3PI Desk`
-            : '3PI Desk'
+          : deskView.kind === 'mission'
+            ? `${desk.language === 'zh' ? '并行驾驶舱' : 'Mission Control'} · 3PI Desk`
+            : activeTab?.title
+              ? `${activeTab.title} · 3PI Desk`
+              : '3PI Desk'
     document.title = title
   }, [activeTab?.title, desk.language, deskView])
 
@@ -214,6 +229,20 @@ export default function App() {
     desk.activateTab(activity.tabId)
   }, [desk.activateTab, desk.remoteActivity])
 
+  const toggleSplitView = useCallback(() => {
+    if (splitTabId) {
+      setSplitTabId(null)
+      return
+    }
+    const candidate = [...desk.tabOrder]
+      .reverse()
+      .find((id) => id !== activeTabId)
+    if (candidate) {
+      setDeskView({ kind: 'chat' })
+      setSplitTabId(candidate)
+    }
+  }, [activeTabId, desk.tabOrder, splitTabId])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'n') {
@@ -227,6 +256,24 @@ export default function App() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setCommandOpen((open) => !open)
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === '\\') {
+        event.preventDefault()
+        toggleSplitView()
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.shiftKey &&
+        event.key.toLowerCase() === 'm'
+      ) {
+        event.preventDefault()
+        setDeskView((prev) =>
+          prev.kind === 'mission'
+            ? activeTab
+              ? { kind: 'chat' }
+              : { kind: 'home' }
+            : { kind: 'mission' }
+        )
       }
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -249,21 +296,27 @@ export default function App() {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [desk])
+  }, [activeTab, desk, toggleSplitView])
 
-  const handleFilesDropped = async (files: File[]): Promise<void> => {
+  const handleFilesDroppedForTab = async (
+    tabId: string,
+    files: File[]
+  ): Promise<void> => {
+    const current = composerAttachments[tabId] || { attachments: [], errors: [] }
     const next: Attachment[] = []
     const failures: AttachmentFailure[] = []
     for (const file of files) {
       const result = await fileToAttachment(file)
       if (result.attachment) next.push(result.attachment)
-      else failures.push({ name: file.name || '附件', reason: result.reason || 'unreadable' })
+      else
+        failures.push({
+          name: file.name || '附件',
+          reason: result.reason || 'unreadable'
+        })
     }
-    updateComposerAttachments({
+    updateTabComposerAttachments(tabId, {
       attachments:
-        next.length > 0
-          ? [...activeComposer.attachments, ...next]
-          : activeComposer.attachments,
+        next.length > 0 ? [...current.attachments, ...next] : current.attachments,
       errors: failures
     })
   }
@@ -313,14 +366,12 @@ export default function App() {
   }
 
   const activeSessionId = activeTab?.sessionId
-  const activeModelName = activeTab
-    ? findModel(desk.models, activeTab.state.model)?.name || activeTab.state.model
-    : ''
+  const splitTab =
+    splitTabId && splitTabId !== activeTabId ? desk.tabs[splitTabId] : undefined
   // The global request is only used for the cross-view notification toast.
   // Inline prompts must belong to the conversation that is on screen.
   const permission = desk.currentPermission
   const permissionTab = permission ? desk.tabs[permission.tabId] : undefined
-  const activePermission = activeTab?.permissions[0]
   const todos: TodoItem[] = (() => {
     if (!activeTab) return []
     for (let index = activeTab.messages.length - 1; index >= 0; index -= 1) {
@@ -345,19 +396,19 @@ export default function App() {
     }
     return []
   })()
-  const planPreview = activeTab
-    ? [...activeTab.messages]
-        .reverse()
-        .filter((message) => message.role === 'assistant')
-        .flatMap((message) =>
-          message.role === 'assistant'
-            ? message.blocks
-                .filter((block) => block.kind === 'text')
-                .map((block) => (block.kind === 'text' ? block.text : ''))
-            : []
-        )
-        .join('\n\n')
-    : ''
+
+  const planPreviewForTab = (tab: TabView): string =>
+    [...tab.messages]
+      .reverse()
+      .filter((message) => message.role === 'assistant')
+      .flatMap((message) =>
+        message.role === 'assistant'
+          ? message.blocks
+              .filter((block) => block.kind === 'text')
+              .map((block) => (block.kind === 'text' ? block.text : ''))
+          : []
+      )
+      .join('\n\n')
 
   const commandActions: CommandPaletteAction[] = [
     {
@@ -366,6 +417,38 @@ export default function App() {
       hint: 'Ctrl/Cmd + N',
       run: startChatHere
     },
+    {
+      id: 'mission-control',
+      label: '打开多 Agent 并行驾驶舱',
+      hint: 'Ctrl/Cmd + Shift + M',
+      run: () =>
+        setDeskView((prev) =>
+          prev.kind === 'mission'
+            ? activeTab
+              ? { kind: 'chat' }
+              : { kind: 'home' }
+            : { kind: 'mission' }
+        )
+    },
+    ...(desk.tabOrder.length > 1
+      ? [
+          {
+            id: 'toggle-split',
+            label: splitTab ? '关闭双栏并排分屏' : '开启双栏并排分屏',
+            hint: 'Ctrl/Cmd + \\',
+            run: toggleSplitView
+          }
+        ]
+      : []),
+    ...(activeTab
+      ? [
+          {
+            id: 'context-inspector',
+            label: '打开上下文与内存透视台',
+            run: () => setContextInspectorOpen(true)
+          }
+        ]
+      : []),
     {
       id: 'projects',
       label: '打开项目目录',
@@ -439,6 +522,291 @@ export default function App() {
       run: () => void desk.reloadModels()
     }
   ]
+
+  const renderChatPane = (tab: TabView, isSecondary: boolean) => {
+    const tabModelName =
+      findModel(desk.models, tab.state.model)?.name || tab.state.model
+    const tabPermission = tab.permissions[0]
+    const tabComposer = composerAttachments[tab.id] || {
+      attachments: [],
+      errors: []
+    }
+    const otherTabs = desk.tabOrder
+      .filter((id) => id !== activeTabId)
+      .map((id) => desk.tabs[id])
+      .filter(Boolean)
+
+    return (
+      <div
+        key={tab.id}
+        className={`chat-pane ${isSecondary ? 'is-secondary' : 'is-primary'}`}
+      >
+        {splitTab && (
+          <div className="split-pane-header">
+            <div className="split-pane-title">
+              <span
+                className={`tab-dot ${
+                  tab.permissions.some((r) => r.kind === 'question')
+                    ? 'tab-dot-question'
+                    : tab.permissions.length > 0
+                      ? 'tab-dot-permission'
+                      : tab.state.running || tab.state.connecting
+                        ? 'tab-dot-running'
+                        : ''
+                }`}
+              />
+              {isSecondary && otherTabs.length > 1 ? (
+                <select
+                  className="split-pane-select"
+                  value={tab.id}
+                  onChange={(e) => setSplitTabId(e.target.value)}
+                  aria-label="切换右侧分屏会话"
+                >
+                  {otherTabs.map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.title} ({basename(candidate.cwd || desk.cwd)})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong
+                  data-i18n-skip={tab.title !== '新对话' ? 'true' : undefined}
+                >
+                  {tab.title}
+                </strong>
+              )}
+              <small>{tab.cwd ? basename(tab.cwd) : '未选择目录'}</small>
+            </div>
+            <div className="split-pane-actions">
+              {isSecondary ? (
+                <>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => {
+                      const prevPrimary = activeTabId
+                      desk.activateTab(tab.id)
+                      setSplitTabId(prevPrimary)
+                    }}
+                    title="左右互换主副视图"
+                    aria-label="左右互换主副视图"
+                  >
+                    <ArrowLeftRight size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setSplitTabId(null)}
+                    title="关闭右侧分屏"
+                    aria-label="关闭右侧分屏"
+                  >
+                    <X size={13} />
+                  </button>
+                </>
+              ) : (
+                <span className="split-pane-tag">主视图</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <ChatView
+          key={tab.id}
+          messages={tab.messages}
+          cwd={tab.cwd || desk.cwd}
+          running={tab.state.running}
+          pendingTurns={tab.state.pendingTurns || 0}
+          connecting={tab.state.connecting}
+          loadingHistory={tab.loadingHistory}
+          modelName={tabModelName}
+          error={tab.state.error}
+          profiles={desk.settings?.profiles || []}
+          activeProfileId={activeApiProfileId}
+          onSwitchProfileAndRetry={(profileId) => {
+            void (async () => {
+              try {
+                desk.activateTab(tab.id)
+                await desk.applyApiProfile(profileId)
+                const lastUser = [...tab.messages]
+                  .reverse()
+                  .find((msg) => msg.role === 'user')
+                if (lastUser && lastUser.role === 'user') {
+                  await desk.sendMessageToTab(
+                    tab.id,
+                    lastUser.text,
+                    lastUser.attachments || []
+                  )
+                }
+              } catch {
+                // notice already pushed by applyApiProfile
+              }
+            })()
+          }}
+          onRetryLastTurn={() => {
+            const lastUser = [...tab.messages]
+              .reverse()
+              .find((msg) => msg.role === 'user')
+            if (lastUser && lastUser.role === 'user') {
+              void desk.sendMessageToTab(
+                tab.id,
+                lastUser.text,
+                lastUser.attachments || []
+              )
+            }
+          }}
+          viewMode={viewMode}
+          userOnly={userOnly}
+          onUserOnlyChange={setUserOnly}
+          onQuickPrompt={(prompt) =>
+            void desk.sendMessageToTab(tab.id, prompt, [])
+          }
+          onChooseFolder={openHome}
+          onFilesDropped={(files) => void handleFilesDroppedForTab(tab.id, files)}
+          onRewind={(messageId) => {
+            desk.activateTab(tab.id)
+            setRewindTarget(messageId)
+          }}
+          onEdit={(messageId) => {
+            desk.activateTab(tab.id)
+            void desk.beginEditMessage(messageId).then((draft) => {
+              if (draft) {
+                composerTexts.current[tab.id] = draft.text
+                setComposerAttachments((previous) => ({
+                  ...previous,
+                  [tab.id]: { attachments: draft.attachments, errors: [] }
+                }))
+                setComposerFocusTokens((previous) => ({
+                  ...previous,
+                  [tab.id]: Date.now()
+                }))
+              }
+            })
+          }}
+          onWithdraw={(messageId) => {
+            desk.activateTab(tab.id)
+            setWithdrawTarget(messageId)
+          }}
+          onBranch={(messageId) => {
+            desk.activateTab(tab.id)
+            void desk.forkAtMessage(messageId)
+          }}
+          onRegenerate={(messageId) => {
+            desk.activateTab(tab.id)
+            void desk.regenerate(messageId)
+          }}
+          onOpenFile={(path) => {
+            setPreviewLine(undefined)
+            setPreviewInitialView('edit')
+            setPreviewFile(path)
+          }}
+          externalJumpTarget={!isSecondary ? externalJumpTarget : null}
+        />
+
+        <div className="composer-region">
+          {tabPermission && tabPermission.kind === 'question' && (
+            <QuestionBar
+              key={tabPermission.id}
+              request={tabPermission}
+              onRespond={(request, decision, answers) =>
+                void desk.respondPermission(
+                  tab.id,
+                  request,
+                  decision,
+                  false,
+                  answers
+                )
+              }
+            />
+          )}
+          {tabPermission && tabPermission.kind !== 'question' && (
+            <PermissionBar
+              key={tabPermission.id}
+              request={tabPermission}
+              queued={tab.permissions.length - 1}
+              planPreview={planPreviewForTab(tab)}
+              onRespond={(request, decision, always) =>
+                void desk.respondPermission(
+                  tab.id,
+                  request,
+                  decision,
+                  always
+                )
+              }
+            />
+          )}
+          <div className="composer-context">
+            <span>{tab.cwd ? basename(tab.cwd) : '未选择目录'}</span>
+          </div>
+          <Composer
+            key={tab.id}
+            running={tab.state.running}
+            pendingTurns={tab.state.pendingTurns || 0}
+            connecting={tab.state.connecting || tab.loadingHistory}
+            initialText={composerTexts.current[tab.id] || ''}
+            onTextChange={(text) => {
+              composerTexts.current[tab.id] = text
+            }}
+            attachments={tabComposer.attachments}
+            focusToken={composerFocusTokens[tab.id]}
+            onFocusConsumed={() => {
+              setComposerFocusTokens((previous) => {
+                if (!(tab.id in previous)) return previous
+                const next = { ...previous }
+                delete next[tab.id]
+                return next
+              })
+            }}
+            onAttachmentsChange={(attachments) =>
+              updateTabComposerAttachments(tab.id, { attachments })
+            }
+            attachmentError={tabComposer.errors}
+            onAttachmentErrorChange={(errors) =>
+              updateTabComposerAttachments(tab.id, { errors })
+            }
+            onSend={(text, attachments) => {
+              void desk.sendMessageToTab(tab.id, text, attachments)
+            }}
+            onStop={() => void desk.stopTab(tab.id)}
+            onSearchFiles={desk.searchFiles}
+            commands={tab.commands}
+          />
+          {!isSecondary && (
+            <>
+              <ComposerControls
+                model={tab.state.model}
+                models={desk.models}
+                effort={tab.effort}
+                permissionMode={tab.state.permissionMode}
+                viewMode={viewMode}
+                userOnly={userOnly}
+                webSearchEnabled={desk.settings?.webSearch.enabled ?? true}
+                profiles={desk.settings?.profiles || []}
+                activeProfileId={activeApiProfileId}
+                onToggleWebSearch={() =>
+                  void desk.saveWebSearch({
+                    enabled: !(desk.settings?.webSearch.enabled ?? true)
+                  })
+                }
+                onSelectProfile={(id) => {
+                  void desk.applyApiProfile(id).catch(() => undefined)
+                }}
+                onManageProfiles={() => {
+                  setSettingsTab('api')
+                  desk.setSettingsOpen(true)
+                }}
+                onModelChange={(model) => void desk.setModel(model)}
+                onEffortChange={(effort) => void desk.setEffort(effort)}
+                onPermissionModeChange={(mode) => void desk.setPermissionMode(mode)}
+                onViewModeChange={setViewMode}
+                onUserOnlyChange={setUserOnly}
+              />
+              <p className="composer-note">AI 可能会出错，请检查重要操作与代码改动。</p>
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -517,11 +885,16 @@ export default function App() {
             tasks={activeTab.tasks}
             todos={todos}
             running={activeTab.state.running}
+            splitActive={Boolean(splitTab)}
+            canSplit={desk.tabOrder.length > 1}
             onOpenHome={openHome}
             onOpenUsage={() => {
               setSettingsTab('usage')
               desk.setSettingsOpen(true)
             }}
+            onOpenContextInspector={() => setContextInspectorOpen(true)}
+            onOpenMissionControl={() => setDeskView({ kind: 'mission' })}
+            onToggleSplitView={toggleSplitView}
             onToggleFiles={() => setFilePanelOpen((open) => !open)}
             onOpenSearch={() => {
               setSearchMode('content')
@@ -537,10 +910,26 @@ export default function App() {
           tabs={desk.tabs}
           tabOrder={desk.tabOrder}
           activeTabId={desk.activeTabId}
+          splitTabId={splitTab?.id || null}
+          missionOpen={deskView.kind === 'mission'}
           onActivate={(id) => {
             openChatView()
+            if (id === splitTabId) setSplitTabId(null)
             desk.activateTab(id)
           }}
+          onToggleSplit={(id) => {
+            openChatView()
+            setSplitTabId((current) => (current === id ? null : id))
+          }}
+          onToggleMission={() =>
+            setDeskView((prev) =>
+              prev.kind === 'mission'
+                ? activeTab
+                  ? { kind: 'chat' }
+                  : { kind: 'home' }
+                : { kind: 'mission' }
+            )
+          }
           onClose={desk.closeTab}
           onNew={startChatHere}
         />
@@ -555,6 +944,32 @@ export default function App() {
             desk.setSettingsOpen(true)
           }}
         />
+
+        {deskView.kind === 'mission' && (
+          <MissionControlView
+            tabs={desk.tabs}
+            tabOrder={desk.tabOrder}
+            activeTabId={desk.activeTabId}
+            splitTabId={splitTab?.id || null}
+            models={desk.models}
+            onOpenTab={(tabId) => {
+              setDeskView({ kind: 'chat' })
+              if (tabId === splitTabId) setSplitTabId(null)
+              desk.activateTab(tabId)
+            }}
+            onSplitWithTab={(primaryId, secondaryId) => {
+              setDeskView({ kind: 'chat' })
+              desk.activateTab(primaryId)
+              setSplitTabId(secondaryId)
+            }}
+            onStopTab={(tabId) => void desk.stopTab(tabId)}
+            onCloseTab={desk.closeTab}
+            onNewTab={startChatHere}
+            onRespondPermission={(tabId, req, decision, always) =>
+              void desk.respondPermission(tabId, req, decision, always)
+            }
+          />
+        )}
 
         {deskView.kind === 'home' && (
           <HomeView
@@ -667,175 +1082,10 @@ export default function App() {
         )}
 
         {deskView.kind === 'chat' && activeTab && (
-          <>
-
-            <ChatView
-              key={activeTab.id}
-              messages={activeTab.messages}
-              cwd={activeTab?.cwd || desk.cwd}
-              running={activeTab.state.running}
-              pendingTurns={activeTab.state.pendingTurns || 0}
-              connecting={activeTab.state.connecting}
-              loadingHistory={activeTab.loadingHistory}
-              modelName={activeModelName}
-              error={activeTab.state.error}
-              profiles={desk.settings?.profiles || []}
-              activeProfileId={activeApiProfileId}
-              onSwitchProfileAndRetry={(profileId) => {
-                void (async () => {
-                  try {
-                    await desk.applyApiProfile(profileId)
-                    const lastUser = [...activeTab.messages]
-                      .reverse()
-                      .find((msg) => msg.role === 'user')
-                    if (lastUser && lastUser.role === 'user') {
-                      await desk.sendMessage(lastUser.text, lastUser.attachments || [])
-                    }
-                  } catch {
-                    // notice already pushed by applyApiProfile
-                  }
-                })()
-              }}
-              onRetryLastTurn={() => {
-                const lastUser = [...activeTab.messages]
-                  .reverse()
-                  .find((msg) => msg.role === 'user')
-                if (lastUser && lastUser.role === 'user') {
-                  void desk.sendMessage(lastUser.text, lastUser.attachments || [])
-                }
-              }}
-              viewMode={viewMode}
-              userOnly={userOnly}
-              onUserOnlyChange={setUserOnly}
-              onQuickPrompt={(prompt) => void desk.sendMessage(prompt, [])}
-              onChooseFolder={openHome}
-              onFilesDropped={(files) => void handleFilesDropped(files)}
-              onRewind={(messageId) => setRewindTarget(messageId)}
-              onEdit={(messageId) => {
-                void desk.beginEditMessage(messageId).then((draft) => {
-                  if (draft) {
-                    const tabId = activeTab.id
-                    composerTexts.current[tabId] = draft.text
-                    setComposerAttachments((previous) => ({
-                      ...previous,
-                      [tabId]: { attachments: draft.attachments, errors: [] }
-                    }))
-                    setComposerFocusTokens((previous) => ({
-                      ...previous,
-                      [tabId]: Date.now()
-                    }))
-                  }
-                })
-              }}
-              onWithdraw={(messageId) => setWithdrawTarget(messageId)}
-              onBranch={(messageId) => void desk.forkAtMessage(messageId)}
-              onRegenerate={(messageId) => void desk.regenerate(messageId)}
-              onOpenFile={(path) => {
-                setPreviewLine(undefined)
-                setPreviewInitialView('edit')
-                setPreviewFile(path)
-              }}
-            />
-
-            <div className="composer-region">
-              {activePermission && activePermission.kind === 'question' && (
-                <QuestionBar
-                  key={activePermission.id}
-                  request={activePermission}
-                  onRespond={(request, decision, answers) =>
-                    void desk.respondPermission(
-                      activeTab.id,
-                      request,
-                      decision,
-                      false,
-                      answers
-                    )
-                  }
-                />
-              )}
-              {activePermission && activePermission.kind !== 'question' && (
-                <PermissionBar
-                  key={activePermission.id}
-                  request={activePermission}
-                  queued={activeTab.permissions.length - 1}
-                  planPreview={planPreview}
-                  onRespond={(request, decision, always) =>
-                    void desk.respondPermission(
-                      activeTab.id,
-                      request,
-                      decision,
-                      always
-                    )
-                  }
-                />
-              )}
-              <div className="composer-context">
-                <span>{activeTab.cwd ? basename(activeTab.cwd) : '未选择目录'}</span>
-              </div>
-              <Composer
-                key={activeTab.id}
-                running={activeTab.state.running}
-                pendingTurns={activeTab.state.pendingTurns || 0}
-                connecting={activeTab.state.connecting || activeTab.loadingHistory}
-                initialText={composerTexts.current[activeTab.id] || ''}
-                onTextChange={(text) => {
-                  composerTexts.current[activeTab.id] = text
-                }}
-                attachments={activeComposer.attachments}
-                focusToken={composerFocusTokens[activeTab.id]}
-                onFocusConsumed={() => {
-                  setComposerFocusTokens((previous) => {
-                    if (!(activeTab.id in previous)) return previous
-                    const next = { ...previous }
-                    delete next[activeTab.id]
-                    return next
-                  })
-                }}
-                onAttachmentsChange={(attachments) =>
-                  updateComposerAttachments({ attachments })
-                }
-                attachmentError={activeComposer.errors}
-                onAttachmentErrorChange={(errors) =>
-                  updateComposerAttachments({ errors })
-                }
-                onSend={(text, attachments) => {
-                  void desk.sendMessage(text, attachments)
-                }}
-                onStop={() => void desk.stop()}
-                onSearchFiles={desk.searchFiles}
-                commands={activeTab.commands}
-              />
-              <ComposerControls
-                model={activeTab.state.model}
-                models={desk.models}
-                effort={activeTab.effort}
-                permissionMode={activeTab.state.permissionMode}
-                viewMode={viewMode}
-                userOnly={userOnly}
-                webSearchEnabled={desk.settings?.webSearch.enabled ?? true}
-                profiles={desk.settings?.profiles || []}
-                activeProfileId={activeApiProfileId}
-                onToggleWebSearch={() =>
-                  void desk.saveWebSearch({
-                    enabled: !(desk.settings?.webSearch.enabled ?? true)
-                  })
-                }
-                onSelectProfile={(id) => {
-                  void desk.applyApiProfile(id).catch(() => undefined)
-                }}
-                onManageProfiles={() => {
-                  setSettingsTab('api')
-                  desk.setSettingsOpen(true)
-                }}
-                onModelChange={(model) => void desk.setModel(model)}
-                onEffortChange={(effort) => void desk.setEffort(effort)}
-                onPermissionModeChange={(mode) => void desk.setPermissionMode(mode)}
-                onViewModeChange={setViewMode}
-                onUserOnlyChange={setUserOnly}
-              />
-              <p className="composer-note">AI 可能会出错，请检查重要操作与代码改动。</p>
-            </div>
-          </>
+          <div className={`chat-split-workspace ${splitTab ? 'is-split' : ''}`}>
+            {renderChatPane(activeTab, false)}
+            {splitTab && renderChatPane(splitTab, true)}
+          </div>
         )}
 
         {deskView.kind === 'chat' && !activeTab && (
@@ -884,7 +1134,32 @@ export default function App() {
         />
       )}
 
-
+      {contextInspectorOpen && activeTab && (
+        <ContextInspectorDialog
+          title={activeTab.title}
+          modelId={activeTab.state.model}
+          models={desk.models}
+          messages={activeTab.messages}
+          context={activeTab.state.context}
+          usage={activeTab.usage}
+          running={activeTab.state.running}
+          onCompactContext={() => {
+            void desk.sendMessageToTab(activeTab.id, '/compact', [])
+          }}
+          onForkFromMessage={(messageId) => {
+            void desk.forkAtMessage(messageId)
+          }}
+          onJumpToMessage={(messageId) => {
+            setDeskView({ kind: 'chat' })
+            setExternalJumpTarget({ id: messageId, token: Date.now() })
+          }}
+          onOpenUsageSettings={() => {
+            setSettingsTab('usage')
+            desk.setSettingsOpen(true)
+          }}
+          onClose={() => setContextInspectorOpen(false)}
+        />
+      )}
 
       {desk.settingsOpen && (
         <SettingsDialog
@@ -951,7 +1226,7 @@ export default function App() {
         />
       )}
 
-      {deskView.kind !== 'chat' && permission && (
+      {deskView.kind !== 'chat' && deskView.kind !== 'mission' && permission && (
         <button
           type="button"
           className={`permission-toast ${
