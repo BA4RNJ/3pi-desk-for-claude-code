@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/BA4RNJ/3pi-desk-for-claude-code/actions/workflows/ci.yml/badge.svg)](https://github.com/BA4RNJ/3pi-desk-for-claude-code/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Platform: Linux / macOS / WSL2](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20WSL2-lightgrey.svg)](#系统要求)
+[![Platform: Linux / Windows / macOS](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](#系统要求)
 [![Release](https://img.shields.io/github/v/release/BA4RNJ/3pi-desk-for-claude-code)](https://github.com/BA4RNJ/3pi-desk-for-claude-code/releases)
 
 ## Claude Code 图形化界面 / GUI 桌面客户端
 
 > 支持第三方 Anthropic 兼容 API（DeepSeek、Kimi、GLM、MiniMax、Ollama、OpenCode Go 等），
-> 覆盖 Linux、Windows WSL2/WSLg 与 macOS，无需从终端操作 Claude Code。
+> 覆盖 Linux、Windows 与 macOS，无需从终端操作 Claude Code。
 
 ### 中文简介
 
@@ -22,15 +22,15 @@ MiniMax、Ollama 本地模型以及其他自定义网关。
   `ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`。
 - **不用单独安装 Claude Code**：发布包内置官方 SDK，并优先复用本机已安装的 Claude Code CLI；
   没有时会按需下载（约 146 MB），也可以手动选择现有安装。
-- **多平台**：Linux、Windows WSL2/WSLg、macOS（Apple Silicon；Intel 可从源码构建）。
-- **中文文档 / 中文界面**：README、安装教程、WSL 指南均为中文优先，界面可切换中文。
+- **多平台**：Linux、Windows、macOS（Apple Silicon；Intel 可从源码构建）。
+- **中文文档 / 中文界面**：README 与安装教程均为中文优先，界面可切换中文。
 - **对话可编辑 / 撤回**：发送后的用户消息可在输入框原地修改，或确认后撤回，不新开分支。
 
 ### 常见搜索关键词
 
 Claude Code 图形化界面、Claude Code GUI、Claude Code 桌面客户端、Claude Code 中文版、Claude Code
 中文界面、Claude Code 第三方 API、Claude Code 免安装 CLI、Claude Code DeepSeek、Claude Code
-Kimi、Claude Code GLM、Claude Code Ollama、Claude Code WSL2、Claude Code WSLg、Claude Code
+Kimi、Claude Code GLM、Claude Code Ollama、Claude Code Windows、Claude Code
 macOS、Claude Code 插件市场、Claude Code 多标签、Claude Code 非官方客户端。
 
 ### Introduction (English)
@@ -38,14 +38,14 @@ macOS、Claude Code 插件市场、Claude Code 多标签、Claude Code 非官方
 **3PI Desk for Claude Code** is a local **desktop GUI for Claude Code** that keeps the Claude Code
 workflow while letting you point it at any **Anthropic-Messages-compatible API provider** (DeepSeek,
 Kimi/Moonshot, GLM/Z.ai, MiniMax, Ollama, OpenCode Go, or a custom gateway). It runs on Linux,
-Windows WSL2/WSLg, and macOS. The packaged app bundles the official SDK and reuses an installed
+Windows, and macOS. The packaged app bundles the official SDK and reuses an installed
 Claude Code CLI (or downloads one on first use), so a separate CLI install is optional. The UI is
 English by default with a 中文 toggle; the documentation is Chinese-first with a full English
 section below.
 
 Keywords: Claude Code GUI, Claude Code desktop app, Claude Code graphical interface, Claude Code
 third-party API, Claude Code DeepSeek, Claude Code Kimi, Claude Code GLM, Claude Code Ollama,
-Claude Code WSL2, Claude Code macOS, Claude Code plugin marketplace.
+Claude Code Windows, Claude Code macOS, Claude Code plugin marketplace.
 
 ## 源码 / Source
 
@@ -60,12 +60,12 @@ Claude Code WSL2, Claude Code macOS, Claude Code plugin marketplace.
 
 当前提供 Electron 与 macOS SwiftUI 两条界面通道，但它们使用**同一个版本号、同一个 GitHub Release**：
 
-- Linux、WSL2/WSLg 使用 Electron 包；
+- Linux、Windows 使用 Electron 包；
 - macOS 使用原生 SwiftUI 包；
-- 三平台资产都发布在同一个 release 中，文件名用 `linux` / `wsl` / `macos` 区分；
+- 三平台资产都发布在同一个 release 中，文件名用 `linux` / `windows` / `macos` 区分；
 - 应用数据目录、Claude 配置和聊天记录保持兼容。
 
-当前版本：`0.4.3`。
+当前版本：`0.4.4`。
 
 
 - **为什么做这个项目。** 它面向希望继续使用 Claude Code 工作流、但把模型指向**第三方
@@ -176,23 +176,24 @@ Claude Code WSL2, Claude Code macOS, Claude Code plugin marketplace.
 
 - **Linux AppImage**：`chmod +x 3pi-desk-*-linux-*.AppImage` 后直接运行。
 - **Linux deb**：`sudo apt install ./3pi-desk-*-linux-*.deb`。
+- **Windows**：下载 `3pi-desk-*-windows-*.exe` 运行安装程序，或使用
+  `3pi-desk-*-windows-*.zip` 免安装版。当前 CI 产物未签名，SmartScreen 提示时选择
+  “更多信息 → 仍要运行”。
 - **macOS**：下载 `3pi-desk-*-macos-*.dmg`（当前 CI 产物未签名，文件名包含架构）。如果产物
   架构与你的 Mac 不匹配，请从源码构建，见下文。
-- 每个版本附带 `SHA256SUMS`（macOS 为 `SHA256SUMS-macos`，WSL 为 `SHA256SUMS-wsl`）、
+- 每个版本附带 `SHA256SUMS`（macOS 为 `SHA256SUMS-macos`，Windows 为 `SHA256SUMS-windows`）、
   `LICENSE` 和 `THIRD_PARTY_NOTICES.md`。
 
 发布包内包含 Anthropic 的 Claude Code CLI；再分发和使用该二进制需遵守 Anthropic 的条款。
 
-## WSL2 / WSLg
+## Windows 原生版
 
-在 Windows 上通过 WSLg 使用时，请下载带 `wsl` 字样的产物：
+Windows 10/11 x64 请下载 `3pi-desk-*-windows-*.exe`（NSIS 安装包）或
+`3pi-desk-*-windows-*.zip`（解压即用）。当前产物未签名，首次运行如遇 SmartScreen 提示，
+选择“更多信息 → 仍要运行”。
 
-- **deb**：`sudo apt install ./3pi-desk-*-wsl-*.deb`，然后运行 `3pi-desk-wsl`。
-- **AppImage**：`chmod +x 3pi-desk-*-wsl-*.AppImage` 后运行；WSL 中通常需要 `libfuse2t64`。
-
-WSL 版与 Linux 版共用源码，但使用独立的可执行文件、deb 包名和桌面入口，可以并存。它会自动
-关闭系统托盘和全局快捷键，并优先通过 Windows 默认浏览器/应用打开链接和文件。完整说明、
-字体依赖、代理和已知限制见 [`docs/WSL.md`](docs/WSL.md)。
+WSL2 专用构建已停止发布；仍可在 WSLg 中直接运行 Linux AppImage，或从源码构建
+（`npm run dist:wsl`）。
 
 ## 需要单独安装 Claude Code 吗？
 
@@ -210,7 +211,7 @@ WSL 版与 Linux 版共用源码，但使用独立的可执行文件、deb 包�
 
 - **Linux**：默认 deb/AppImage 不包含 CLI；离线包 `npm run dist:linux:offline` 会把它放在
   `resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude`。
-- **macOS**：Electron 版同上；原生 SwiftUI 版（同一 release 的 `3pi-desk-0.4.3-macos-arm64.zip`）自带 Node、SDK 和 ARM64 CLI。
+- **macOS**：Electron 版同上；原生 SwiftUI 版（同一 release 的 `3pi-desk-0.4.4-macos-arm64.zip`）自带 Node、SDK 和 ARM64 CLI。
 - **源码版**：`npm install` 会安装当前平台的 CLI 包（约 314 MB），开发时直接使用它。
 
 如果你**已经安装过 Claude Code**，应用会优先复用它（通过 `PATH` 或官方安装器路径），并共享
@@ -566,32 +567,31 @@ The app opens on the **project directory** instead of a blank composer:
 
 ## Download
 
-Download Linux and macOS packages from
+Download Linux, Windows, and macOS packages from
 [Releases](https://github.com/BA4RNJ/3pi-desk-for-claude-code/releases):
 
 - **Linux AppImage**: `chmod +x 3pi-desk-*-linux-*.AppImage` and run it.
 - **Linux deb**: `sudo apt install ./3pi-desk-*-linux-*.deb`.
+- **Windows**: run `3pi-desk-*-windows-*.exe` (NSIS installer) or use the portable
+  `3pi-desk-*-windows-*.zip`. CI artifacts are unsigned; choose “More info → Run anyway” if
+  SmartScreen warns.
 - **macOS**: download `3pi-desk-*-macos-*.dmg` (current CI artifacts are unsigned; the filename
   includes the architecture). If the architecture does not match your Mac, build from source; see
   below.
-- Each release includes `SHA256SUMS` (macOS uses `SHA256SUMS-macos`, WSL uses `SHA256SUMS-wsl`),
-  `LICENSE`, and `THIRD_PARTY_NOTICES.md`.
+- Each release includes `SHA256SUMS` (macOS uses `SHA256SUMS-macos`, Windows uses
+  `SHA256SUMS-windows`), `LICENSE`, and `THIRD_PARTY_NOTICES.md`.
 
 Release packages include Anthropic's Claude Code CLI; redistributing and using that binary is
 subject to Anthropic's terms.
 
-## WSL2 / WSLg
+## Windows native build
 
-On Windows, use the artifacts with the `wsl` suffix:
+On Windows 10/11 x64, run `3pi-desk-*-windows-*.exe` (NSIS installer) or use the portable
+`3pi-desk-*-windows-*.zip`. Artifacts are unsigned; choose “More info → Run anyway” if SmartScreen
+warns on first launch.
 
-- **deb**: `sudo apt install ./3pi-desk-*-wsl-*.deb`, then run `3pi-desk-wsl`.
-- **AppImage**: `chmod +x 3pi-desk-*-wsl-*.AppImage` and run it; WSL usually needs `libfuse2t64`.
-
-The WSL edition shares the source with the Linux edition but uses a separate executable, deb
-package name, and desktop entry, so both can be installed side by side. It automatically disables
-the system tray and global shortcuts, and opens links/files through the Windows default
-browser/application. See [`docs/WSL.md`](docs/WSL.md) for fonts, proxies, limitations, and
-troubleshooting.
+Dedicated WSL2 builds are no longer published. The Linux AppImage still runs under WSLg, and the
+WSL edition can be built from source with `npm run dist:wsl`.
 
 ## Do I need to install Claude Code?
 
@@ -610,7 +610,7 @@ If none is found, Settings and the main window offer a ~146 MB download or a fil
 - **Linux:** the default deb/AppImage does not include the CLI; `npm run dist:linux:offline`
   builds a package that puts it under `resources/app.asar.unpacked/...`.
 - **macOS:** the Electron build follows the same rules; the native SwiftUI build
-  (`3pi-desk-0.4.3-macos-arm64.zip` in the same release) bundles Node, the SDK, and the ARM64 CLI.
+  (`3pi-desk-0.4.4-macos-arm64.zip` in the same release) bundles Node, the SDK, and the ARM64 CLI.
 - **From source:** `npm install` pulls the current platform CLI package (~314 MB) for development.
 
 If you **already have Claude Code installed**, the app prefers it and shares the same

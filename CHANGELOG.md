@@ -7,6 +7,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-03
+
 ### Added
 
 - In-chat search (`Ctrl/Cmd + F`) with match highlighting and next/previous navigation, plus a
@@ -80,6 +82,16 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The slash-command menu now lists every available command instead of the first eight, scrolls
   the keyboard selection into view automatically, and opens below the composer on the project
   page so the list is not clipped by the top of the window.
+- The release workflow now builds a native Windows install (`nsis` + portable `zip`) alongside
+  Linux and macOS. WSL2 artifacts are retired and `release-wsl.yml` was removed.
+
+### Fixed
+
+- The context window no longer falls back to Claude Code's 200k unknown-model default for
+  third-party models with a larger window (e.g. DeepSeek V4.1's 1M). The discovered model
+  catalog is persisted to disk and read synchronously at session start, a static/provider
+  fallback covers a cold first launch, and a short live-discovery wait replaces the previous
+  fire-and-forget refresh that only helped the *next* session.
 
 ## [0.4.3] - 2026-11-03
 

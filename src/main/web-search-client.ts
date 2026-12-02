@@ -16,7 +16,7 @@ import {
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 const USER_AGENT =
-  '3PI-Desk/0.4.3 (+https://github.com/BA4RNJ/3pi-desk-for-claude-code)'
+  '3PI-Desk/0.4.4 (+https://github.com/BA4RNJ/3pi-desk-for-claude-code)'
 const MOBILE_USER_AGENT =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 ' +
   '(KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'

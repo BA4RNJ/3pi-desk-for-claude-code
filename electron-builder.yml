@@ -45,6 +45,14 @@ extraResources:
   - from: THIRD_PARTY_NOTICES.md
     to: THIRD_PARTY_NOTICES.md
 npmRebuild: false
+win:
+  target:
+    - nsis
+    - zip
+  icon: build/icon.png
+  executableName: 3pi-desk
+  artifactName: 3pi-desk-${version}-windows-${arch}.${ext}
+
 linux:
   target:
     - AppImage

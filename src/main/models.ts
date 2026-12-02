@@ -1,3 +1,7 @@
+import { app } from 'electron'
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type {
   ApiAuthMode,
   ApiSettingsPatch,
@@ -51,6 +55,82 @@ const FALLBACK_MODELS: ModelOption[] = [
 ]
 
 let cache: { at: number; models: ModelOption[]; credentials: string } | null = null
+
+const MEMORY_CACHE_TTL_MS = 5 * 60_000
+const DISK_CACHE_TTL_MS = 7 * 24 * 60 * 60_000
+const DISK_CACHE_FILE = 'model-catalog.json'
+
+interface PersistedCatalog {
+  savedAt: number
+  fingerprint: string
+  models: ModelOption[]
+}
+
+let persistedCatalog: PersistedCatalog | null | undefined
+
+function catalogPath(): string {
+  return join(app.getPath('userData'), DISK_CACHE_FILE)
+}
+
+function credentialsFingerprint(): string {
+  // Never write the token to disk in clear text; the fingerprint only needs to
+  // detect a provider/token/model change.
+  return createHash('sha256').update(modelCacheKey()).digest('hex')
+}
+
+function readPersistedCatalog(): PersistedCatalog | null {
+  if (persistedCatalog !== undefined) return persistedCatalog
+  try {
+    const parsed = JSON.parse(
+      readFileSync(catalogPath(), 'utf8')
+    ) as PersistedCatalog
+    if (
+      !parsed ||
+      typeof parsed.savedAt !== 'number' ||
+      typeof parsed.fingerprint !== 'string' ||
+      !Array.isArray(parsed.models)
+    ) {
+      persistedCatalog = null
+      return null
+    }
+    persistedCatalog = parsed
+    return parsed
+  } catch {
+    persistedCatalog = null
+    return null
+  }
+}
+
+function persistCatalog(models: ModelOption[]): void {
+  try {
+    const payload: PersistedCatalog = {
+      savedAt: Date.now(),
+      fingerprint: credentialsFingerprint(),
+      models
+    }
+    mkdirSync(dirname(catalogPath()), { recursive: true })
+    writeFileSync(catalogPath(), JSON.stringify(payload), { mode: 0o600 })
+    persistedCatalog = payload
+  } catch {
+    // The persisted catalog is an optimization; never fail discovery over it.
+  }
+}
+
+function findContextWindow(
+  models: ModelOption[],
+  id: string
+): number | undefined {
+  return models.find(
+    (model) =>
+      model.id === id ||
+      model.name === id ||
+      model.id === id.split('/').at(-1)
+  )?.contextWindow
+}
+
+function isDefaultProvider(providerId: string, baseUrl: string): boolean {
+  return providerId === 'opencode-go' || findProviderPreset(baseUrl)?.id === 'opencode-go'
+}
 
 function modelCacheKey(): string {
   const { baseUrl, token } = getApiCredentials()
@@ -366,20 +446,50 @@ export async function findModelContextWindow(
 
 /**
  * Synchronous cache lookup for the session-start hot path. Never performs
- * network I/O; if the cache is cold, the caller starts the session without a
- * context window and warms the cache in the background.
+ * network I/O. Falls back to the catalog persisted by the last successful
+ * discovery so a restarted app does not lock a 1M-token model into Claude
+ * Code's 200k unknown-model default.
  */
 export function getCachedModelContextWindow(modelId?: string): number | undefined {
   const id = modelId || getApiSettings().model
-  if (!id || !cache) return undefined
-  if (cache.credentials !== modelCacheKey()) return undefined
-  if (Date.now() - cache.at >= 5 * 60_000) return undefined
-  return cache.models.find(
-    (model) =>
-      model.id === id ||
-      model.name === id ||
-      model.id === id.split('/').at(-1)
-  )?.contextWindow
+  if (!id) return undefined
+  if (
+    cache &&
+    cache.credentials === modelCacheKey() &&
+    Date.now() - cache.at < MEMORY_CACHE_TTL_MS
+  ) {
+    return findContextWindow(cache.models, id)
+  }
+  const persisted = readPersistedCatalog()
+  if (
+    persisted &&
+    persisted.fingerprint === credentialsFingerprint() &&
+    Date.now() - persisted.savedAt < DISK_CACHE_TTL_MS
+  ) {
+    return findContextWindow(persisted.models, id)
+  }
+  return undefined
+}
+
+/**
+ * Last-resort synchronous lookup for a machine that has never completed model
+ * discovery (fresh install / cleared cache). User-defined windows win, then the
+ * static catalog shipped for the default gateway.
+ */
+export function getFallbackModelContextWindow(modelId?: string): number | undefined {
+  const id = modelId || getApiSettings().model
+  if (!id) return undefined
+  const providerId = getApiSettings().providerId || 'custom'
+  const custom = getCustomModels().find(
+    (entry) =>
+      entry.id === id &&
+      (!entry.providerId || entry.providerId === providerId) &&
+      entry.contextWindow !== undefined &&
+      entry.contextWindow > 0
+  )
+  if (custom?.contextWindow) return custom.contextWindow
+  if (!isDefaultProvider(providerId, getApiCredentials().baseUrl)) return undefined
+  return findContextWindow(FALLBACK_MODELS, id)
 }
 
 export async function getModels(force = false): Promise<ModelOption[]> {
@@ -393,23 +503,22 @@ export async function getModels(force = false): Promise<ModelOption[]> {
     !force &&
     cache &&
     cache.credentials === credentials &&
-    Date.now() - cache.at < 5 * 60_000
+    Date.now() - cache.at < MEMORY_CACHE_TTL_MS
   ) {
     return cache.models
   }
-  const isDefaultProvider =
-    providerId === 'opencode-go' || findProviderPreset(baseUrl)?.id === 'opencode-go'
+  const useFallbackCatalog = isDefaultProvider(providerId, baseUrl)
   let models: ModelOption[]
   try {
     const result = await requestModels(baseUrl, token)
     models =
       result.models.length > 0
         ? result.models
-        : isDefaultProvider
+        : useFallbackCatalog
           ? [...FALLBACK_MODELS]
           : []
   } catch {
-    models = isDefaultProvider ? [...FALLBACK_MODELS] : []
+    models = useFallbackCatalog ? [...FALLBACK_MODELS] : []
   }
   if (model && !models.some((item) => item.id === model)) {
     const fallback = FALLBACK_MODELS.find((item) => item.id === model)
@@ -439,6 +548,7 @@ export async function getModels(force = false): Promise<ModelOption[]> {
     }
   }
   cache = { at: Date.now(), models, credentials }
+  persistCatalog(models)
   return models
 }
 

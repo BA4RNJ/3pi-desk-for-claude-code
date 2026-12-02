@@ -69,39 +69,40 @@ In **Settings → Branches** (or Rulesets):
 The release workflow builds **one GitHub Release containing all three platforms**:
 
 - Linux AppImage/deb (`3pi-desk-<version>-linux-...`);
-- WSL2 AppImage/deb (`3pi-desk-<version>-wsl-...`);
+- Windows x64 NSIS installer and portable zip (`3pi-desk-<version>-windows-...`);
 - macOS ARM64 native SwiftUI app (`3pi-desk-<version>-macos-arm64.zip`), built with
   `scripts/native/package-standalone.sh` on an Apple Silicon runner.
 
-It generates `SHA256SUMS-linux`, `SHA256SUMS-wsl`, and `SHA256SUMS-macos`, then creates a
-**draft** release. macOS artifacts are unsigned and unnotarized unless Apple signing secrets are
-added; on first launch use right-click → Open.
+It generates `SHA256SUMS-linux`, `SHA256SUMS-windows`, and `SHA256SUMS-macos`, then creates a
+**draft** release. Windows and macOS artifacts are unsigned and unnotarized unless signing
+secrets are added; on first launch use “More info → Run anyway” (Windows) or right-click → Open
+(macOS). WSL2 artifacts are no longer published.
 
 All channels share one three-part version and one tag:
 
 ```bash
-git tag -a v0.4.3 -m "3PI Desk for Claude Code v0.4.3"
-git push origin v0.4.3
+git tag -a v0.4.4 -m "3PI Desk for Claude Code v0.4.4"
+git push origin v0.4.4
 ```
 
 To rebuild an existing tag without moving it:
 
 ```bash
-gh workflow run release.yml -f tag=v0.4.3
+gh workflow run release.yml -f tag=v0.4.4
 ```
 
 Four-part tags are not release tags; the workflow warns and skips them.
 
 Then:
 
-1. Open **Actions → Release** and wait for the Linux, macOS, and WSL2 jobs.
+1. Open **Actions → Release** and wait for the Linux, Windows, and macOS jobs.
 2. Open **Releases**, review the draft, and add a short legal note:
 
    > Release packages include Anthropic's Claude Code CLI. Use and redistribution are subject to
    > Anthropic's legal agreements. See `THIRD_PARTY_NOTICES.md`.
 
-3. Download one artifact per platform, verify `SHA256SUMS` / `SHA256SUMS-macos` /
-   `SHA256SUMS-wsl`, launch it, and send one real prompt.
+3. Download one artifact per platform, verify `SHA256SUMS-linux` / `SHA256SUMS-windows` /
+   `SHA256SUMS-macos`, launch it, and send one real prompt.
 4. Publish the draft.
 
 ## Licensing reminder

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build and attach assets to (e.g. v0.4.3)"
+        description: "Existing tag to build and attach assets to (e.g. v0.4.4)"
         required: true
         type: string
 
@@ -191,13 +191,16 @@ jobs:
             release/SHA256SUMS-macos \
             --clobber
 
-  wsl:
-    name: Build WSL2 packages
+  windows-native:
+    name: Build native Windows app
     needs: linux
-    runs-on: ubuntu-22.04
+    runs-on: windows-latest
     timeout-minutes: 60
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Check out repository
@@ -218,35 +221,43 @@ jobs:
       - name: Ensure native binaries
         run: |
           node node_modules/electron/install.js
-          test -x node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude
+          node -e "const fs=require('fs');const p='node_modules/@anthropic-ai/claude-agent-sdk-win32-x64/claude.exe';if(!fs.existsSync(p)){console.error('missing '+p);process.exit(1)}console.log(p)"
 
+      - name: Verify tag matches package version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v${VERSION}" != "${RELEASE_TAG}" ]; then
+            echo "::error::Tag ${RELEASE_TAG} does not match package.json version v${VERSION}."
+            exit 1
+          fi
+
+      # Unit tests are platform-sensitive (POSIX paths/chmod); the Linux job
+      # already runs the full suite. Windows only needs typecheck + packaging.
       - name: Typecheck
         run: npm run typecheck
-
-      - name: Unit tests
-        run: npm test
 
       - name: Build application
         run: npx electron-vite build
 
-      - name: Package WSL2 AppImage and deb
-        run: npx electron-builder --linux AppImage deb --config electron-builder.wsl.yml --publish never
+      - name: Package NSIS installer and portable zip
+        run: npx electron-builder --win nsis zip --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
       - name: Generate checksums
         run: |
-          cd release-wsl
-          sha256sum *.AppImage *.deb > SHA256SUMS-wsl
-          cat SHA256SUMS-wsl
-          ls -lh *.AppImage *.deb
+          cd release
+          sha256sum *-windows-*.exe *-windows-*.zip > SHA256SUMS-windows
+          cat SHA256SUMS-windows
+          ls -lh *-windows-*.exe *-windows-*.zip
 
-      - name: Upload WSL2 artifacts
+      - name: Upload Windows artifacts
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${RELEASE_TAG}" \
-            release-wsl/*.AppImage \
-            release-wsl/*.deb \
-            release-wsl/SHA256SUMS-wsl \
+            release/*-windows-*.exe \
+            release/*-windows-*.zip \
+            release/SHA256SUMS-windows \
             --clobber

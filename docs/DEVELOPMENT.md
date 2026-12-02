@@ -23,7 +23,7 @@ and fixed. Read this before changing code. `AGENTS.md` contains the short checkl
   `claude-desk` so that existing app preferences (`~/.config/claude-desk/`) and user data are
   preserved.
 
-## 2. Stack and versions (0.4.3 — Electron + Native)
+## 2. Stack and versions (0.4.4 — Electron + Native)
 
 - Electron 45.2.1 (Node 24.22.x inside Electron).
 - React 19, TypeScript, Vite 8, electron-vite 6.
@@ -572,16 +572,18 @@ the source UI is Chinese and the product must default to English.
   full-screen Settings backdrop and the topbar previously used `blur()`, which made the Settings
   dialog feel very laggy; both were removed. Use a translucent solid background instead.
 
-### WSL2 / WSLg edition
+### WSL2 / WSLg edition (local builds only)
 
-- Source is shared; only packaging identity differs. Build with `npm run package:wsl` or
-  `npm run dist:wsl`; output goes to `release-wsl/`.
+- WSL2 artifacts are no longer published in GitHub Releases. The packaging config remains for
+  users who build locally with `npm run package:wsl` or `npm run dist:wsl`; output goes to
+  `release-wsl/`.
 - `electron-builder.wsl.yml` extends the base config and overrides `productName`, `appId`,
   `linux.executableName`, `linux.artifactName`, `extraMetadata.desktopName`, and the deb
   `packageName` / `recommends`.
 - `src/shared/environment.ts` contains the pure WSL detector used by `src/main/index.ts`. Keep
   runtime branches gated so native Linux behavior is unchanged.
-- `docs/WSL.md` is the user-facing guide. `release-wsl.yml` publishes `wsl-v*` tags.
+- `docs/WSL.md` is the user-facing guide. The separate `release-wsl.yml` workflow was removed
+  when native Windows builds replaced the WSL2 release channel.
 - Do not change package.json `name`; both editions intentionally share
   `~/.config/claude-desk` and `~/.claude`. The distinct `desktopName` and `deb.packageName` keep
   the executables, desktop entries, and dpkg packages separate.

@@ -62,6 +62,7 @@ import { ensureMacPath } from './shell-path'
 import {
   findModelContextWindow,
   getCachedModelContextWindow,
+  getFallbackModelContextWindow,
   getModels,
   testApi
 } from './models'
@@ -529,12 +530,20 @@ function registerIpc(): void {
       }
       const preferences = getPreferences()
       const startedAt = Date.now()
-      // Never block the first turn on model-catalog I/O. Use the synchronous
-      // cache when it is warm; otherwise start the SDK with its default
-      // context window and refresh the catalog in the background.
-      const contextWindow = getCachedModelContextWindow(options.model)
+      // Resolve the window from local knowledge first (memory cache, then the
+      // catalog persisted by the last discovery, then the static fallback).
+      // Only when all three miss do we wait briefly for the live catalog — a
+      // couple of seconds is cheap compared with locking the whole session to
+      // Claude Code's 200k unknown-model default.
+      let contextWindow = getCachedModelContextWindow(options.model)
       if (contextWindow === undefined) {
-        void findModelContextWindow(options.model).catch(() => undefined)
+        contextWindow = getFallbackModelContextWindow(options.model)
+      }
+      if (contextWindow === undefined) {
+        contextWindow = await findModelContextWindowFast(options.model)
+        if (contextWindow === undefined) {
+          void findModelContextWindow(options.model).catch(() => undefined)
+        }
       }
       const startOptions: StartOptions = {
         ...options,
@@ -589,7 +598,11 @@ function registerIpc(): void {
   ipcMain.handle('session:setModel', async (_event, tabId: string, model: string) => {
     const manager = managerFor(tabId)
     if (!manager) throw new Error('Chat has not started.')
-    await manager.setModel(model, await findModelContextWindowFast(model))
+    const contextWindow =
+      getCachedModelContextWindow(model) ??
+      (await findModelContextWindowFast(model)) ??
+      getFallbackModelContextWindow(model)
+    await manager.setModel(model, contextWindow)
   })
 
   ipcMain.handle(
