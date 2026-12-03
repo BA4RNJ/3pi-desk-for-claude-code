@@ -23,7 +23,7 @@ Claude Code 本身支持自定义接口，这个桌面版把它做成设置页�
 安全上：删会话先备份，不自动删聊天；API Key 只写本机 0600 文件，界面只显示掩码。
 
 下载在 GitHub Releases：
-Linux AppImage/deb；macOS arm64 dmg（未签名，首次右键打开）；Windows 走 WSL2/WSLg。
+Linux AppImage/deb；macOS arm64 dmg（未签名，首次右键打开）；Windows 原生 NSIS 安装包 / 免安装 zip（未签名，SmartScreen 选“仍要运行”）。
 安装包内置 Claude Code CLI，不用另装。
 
 MIT 开源，软件免费；API 按供应商计费。项目还在早期，bug 肯定有，欢迎提 issue。

@@ -5,7 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.6] - 2026-12-04
+
+### Added
+
+- Native Windows Electron build: an unsigned NSIS installer and a portable zip, sharing the
+  renderer and main process with Linux/macOS and running the Windows Claude Code CLI directly.
+  WSL/WSLg is no longer required. Windows package scripts, a `verify-windows` CI job, and a
+  packaged-app smoke test are included; see [`docs/WINDOWS.md`](docs/WINDOWS.md).
+- Windows path, CLI discovery, session-copy encoding, tray/notification identity, and file-panel
+  handling are now platform-aware (drive and UNC paths, `claude.exe`, `%APPDATA%` data dirs).
 
 ### Changed
 
