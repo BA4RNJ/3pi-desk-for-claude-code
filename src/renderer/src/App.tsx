@@ -839,7 +839,7 @@ export default function App() {
       <Sidebar
         mobileOpen={sidebarOpen}
         onMobileClose={() => setSidebarOpen(false)}
-        cwd={activeTab?.cwd || desk.cwd}
+        cwd={deskView.kind === 'project' ? deskView.cwd : activeTab?.cwd || desk.cwd}
         sessions={desk.sessions}
         activeSessionId={activeSessionId}
         connecting={Boolean(activeTab?.state.connecting)}

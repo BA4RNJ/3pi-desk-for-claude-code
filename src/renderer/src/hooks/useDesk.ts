@@ -151,6 +151,21 @@ export function useDesk() {
     [publish]
   )
 
+  /** Keep the shared tab registry in sync when a chat control changes. */
+  const syncTabToHub = useCallback((tab: TabRuntimeData) => {
+    void window.desk
+      .createTab({
+        id: tab.id,
+        cwd: tab.cwd,
+        title: tab.title,
+        sessionId: tab.sessionId,
+        model: tab.state.model,
+        effort: tab.effort,
+        permissionMode: tab.state.permissionMode
+      })
+      .catch(() => undefined)
+  }, [])
+
   const loadTabHistory = useCallback(
     async (tab: TabRuntimeData): Promise<void> => {
       if (!tab.sessionId || tab.messages.length > 0 || tab.loadingHistory) return
@@ -429,7 +444,10 @@ export function useDesk() {
           id,
           cwd: targetCwd,
           title: tab.title,
-          sessionId: options?.sessionId
+          sessionId: options?.sessionId,
+          model: tab.state.model,
+          effort: tab.effort,
+          permissionMode: tab.state.permissionMode
         })
         .catch(() => undefined)
         .finally(() => {
@@ -1673,6 +1691,7 @@ export function useDesk() {
       const previous = tab.state.model
       tab.state = { ...tab.state, model }
       publish(tab)
+      syncTabToHub(tab)
       if (!tab.started) {
         void persistChatSettings(tab, { model })
         return
@@ -1686,7 +1705,7 @@ export function useDesk() {
         pushNotice(tab, `切换模型失败：${errorText(error)}`, 'error')
       }
     },
-    [persistChatSettings, publish, pushNotice]
+    [persistChatSettings, publish, pushNotice, syncTabToHub]
   )
 
   const setPermissionMode = useCallback(
@@ -1696,6 +1715,7 @@ export function useDesk() {
       const previous = tab.state.permissionMode
       tab.state = { ...tab.state, permissionMode: mode }
       publish(tab)
+      syncTabToHub(tab)
       if (!tab.started) {
         void persistChatSettings(tab, { permissionMode: mode })
         return
@@ -1709,7 +1729,7 @@ export function useDesk() {
         pushNotice(tab, `切换权限模式失败：${errorText(error)}`, 'error')
       }
     },
-    [persistChatSettings, publish, pushNotice]
+    [persistChatSettings, publish, pushNotice, syncTabToHub]
   )
 
   const setEffort = useCallback(
@@ -1720,6 +1740,7 @@ export function useDesk() {
       tab.effort = effort
       tab.state = { ...tab.state, effort }
       publish(tab)
+      syncTabToHub(tab)
       if (!tab.started) {
         void persistChatSettings(tab, { effort })
         return
@@ -1734,7 +1755,7 @@ export function useDesk() {
         pushNotice(tab, `切换思考强度失败：${errorText(error)}`, 'error')
       }
     },
-    [persistChatSettings, publish, pushNotice]
+    [persistChatSettings, publish, pushNotice, syncTabToHub]
   )
 
   const previewRewind = useCallback(
@@ -1768,6 +1789,7 @@ export function useDesk() {
 
   const saveApi = useCallback(
     async (patch: ApiSettingsPatch): Promise<ApiSettings> => {
+      const previousModel = settingsRef.current?.api.model || ''
       const api = await window.desk.saveApiSettings(patch)
       const nextSettings = settingsRef.current
         ? { ...settingsRef.current, api }
@@ -1810,11 +1832,54 @@ export function useDesk() {
       } catch {
         // keep existing models
       }
+      // Importing a provider usually changes the model ID too. Tabs created
+      // before the import (and lastChatSettings) still hold the old ID, which
+      // the provider rejects as an invalid model name. Sync both so the new
+      // model works without re-selecting it in every composer.
+      if (api.model && api.model !== previousModel) {
+        const current = settingsRef.current
+        if (current) {
+          try {
+            const preferences = await window.desk.savePreferences({
+              lastChatSettings: {
+                ...(current.preferences.lastChatSettings || {}),
+                model: api.model,
+                updatedAt: Date.now()
+              }
+            })
+            const updated = { ...settingsRef.current!, preferences }
+            settingsRef.current = updated
+            setSettings(updated)
+          } catch {
+            // Best effort; the model switch below still applies to open tabs.
+          }
+        }
+        for (const tab of tabsRef.current.values()) {
+          const matchesOldModel =
+            tab.state.model === previousModel || (!previousModel && !tab.modelOverride)
+          if (!matchesOldModel) continue
+          if (tab.state.running) {
+            pushNotice(tab, `模型已更新为 ${api.model}，当前任务结束后生效`)
+            continue
+          }
+          tab.modelOverride = undefined
+          tab.state = { ...tab.state, model: api.model }
+          publish(tab)
+          if (tab.started) {
+            try {
+              await window.desk.setModel(tab.id, api.model)
+            } catch (error) {
+              pushNotice(tab, `切换模型失败：${errorText(error)}`, 'error')
+            }
+          }
+          void persistChatSettings(tab, { model: api.model })
+        }
+      }
       const tab = tabsRef.current.get(activeTabIdRef.current)
-      if (tab) pushNotice(tab, 'API 配置已保存，新会话生效')
+      if (tab) pushNotice(tab, 'API 配置已保存，模型已同步')
       return api
     },
-    [pushNotice]
+    [persistChatSettings, publish, pushNotice, syncTabToHub]
   )
 
   const savePreferences = useCallback(
@@ -1898,6 +1963,28 @@ export function useDesk() {
           setModels(list)
         })
         .catch(() => undefined)
+      // New chats inherit lastChatSettings. Without this, a chat opened after
+      // importing a profile keeps sending the previous provider's model ID,
+      // which the new provider rejects as an invalid model name.
+      if (api.model) {
+        const latest = settingsRef.current
+        if (latest) {
+          try {
+            const preferences = await window.desk.savePreferences({
+              lastChatSettings: {
+                ...(latest.preferences.lastChatSettings || {}),
+                model: api.model,
+                updatedAt: Date.now()
+              }
+            })
+            const updated = { ...settingsRef.current!, preferences }
+            settingsRef.current = updated
+            setSettings(updated)
+          } catch {
+            // Best effort; the active tab switch below still applies.
+          }
+        }
+      }
       if (!restartActive) return api
 
       const tab = tabsRef.current.get(activeTabIdRef.current)
@@ -1909,6 +1996,7 @@ export function useDesk() {
       tab.modelOverride = nextModel
       tab.state = { ...tab.state, model: nextModel, sessionId: tab.sessionId }
       publish(tab)
+      syncTabToHub(tab)
       void persistChatSettings(tab, { model: nextModel })
       if (wasStarted) {
         try {
@@ -1935,7 +2023,7 @@ export function useDesk() {
       }
       return api
     },
-    [applyState, persistChatSettings, publish, pushNotice]
+    [applyState, persistChatSettings, publish, pushNotice, syncTabToHub]
   )
 
   const saveCustomModel = useCallback(async (model: CustomModel): Promise<CustomModel[]> => {

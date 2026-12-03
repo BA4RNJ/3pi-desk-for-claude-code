@@ -1,4 +1,10 @@
-import type { PermissionMode, EffortSetting } from './types'
+import type { EffortLevel, PermissionMode, EffortSetting } from './types'
+
+/**
+ * Models whose catalog omits effort metadata still get a usable selector.
+ * These are the levels the default gateway models advertise.
+ */
+export const DEFAULT_EFFORT_LEVELS: EffortLevel[] = ['low', 'high', 'max']
 
 export const PERMISSION_OPTIONS: Array<{
   id: PermissionMode

@@ -19,6 +19,7 @@ import type {
   PermissionMode
 } from '../../../shared/types'
 import { providerDisplayName } from '../../../shared/providers'
+import { DEFAULT_EFFORT_LEVELS } from '../../../shared/ui-options'
 import { EFFORT_OPTIONS, PERMISSION_OPTIONS } from '../hooks/useDesk'
 import { formatTokens } from '../lib/format'
 import { findModel } from '../lib/usage'
@@ -86,7 +87,11 @@ export function ComposerControls({
   const orderedProfiles = [...profiles].sort((a, b) =>
     a.id === activeProfileId ? -1 : b.id === activeProfileId ? 1 : 0
   )
-  const supportedEfforts = selectedModel?.effortLevels || []
+  // Third-party model catalogs often omit effort metadata. Keep the control
+  // usable instead of hiding it, so the user can still choose a level.
+  const supportedEfforts = selectedModel?.effortLevels?.length
+    ? selectedModel.effortLevels
+    : DEFAULT_EFFORT_LEVELS
   const effortLabel =
     EFFORT_OPTIONS.find((option) => option.id === effort)?.label || '默认'
   const mode = PERMISSION_OPTIONS.find((option) => option.id === permissionMode)

@@ -62,12 +62,12 @@ const MAX_LIVE_BYTES = 8 * 1024 * 1024
 const DEFAULT_MODEL = 'deepseek-v4.1-flash'
 const DEFAULT_TITLE = '新对话'
 
-function defaultState(cwd: string): SessionState {
+function defaultState(cwd: string, model = DEFAULT_MODEL): SessionState {
   return {
     running: false,
     connecting: false,
     cwd,
-    model: DEFAULT_MODEL,
+    model,
     permissionMode: 'default',
     effort: 'default',
     pendingTurns: 0
@@ -218,19 +218,30 @@ export class DeskHub {
       if (input.cwd) existing.cwd = input.cwd
       if (input.title) existing.title = input.title
       if (input.sessionId) existing.sessionId = input.sessionId
+      if (input.model) existing.state.model = input.model
+      if (input.effort) {
+        existing.effort = input.effort
+        existing.state.effort = input.effort
+      }
+      if (input.permissionMode) existing.state.permissionMode = input.permissionMode
       this.broadcastTabs()
       return this.toRemoteTab(existing, false)
     }
+    const model = input.model || this.options.getSettings().api.model || DEFAULT_MODEL
+    const state = this.options.getSessionState(input.id) || defaultState(input.cwd, model)
+    if (input.model) state.model = input.model
+    if (input.effort) state.effort = input.effort
+    if (input.permissionMode) state.permissionMode = input.permissionMode
     const tab: DeskTab = {
       id: input.id,
       cwd: input.cwd,
       title: input.title || DEFAULT_TITLE,
       sessionId: input.sessionId,
       started: this.options.hasSession(input.id),
-      state: this.options.getSessionState(input.id) || defaultState(input.cwd),
+      state,
       permissions: [],
       tasks: [],
-      effort: 'default',
+      effort: input.effort || state.effort || 'default',
       commands: [],
       workElapsedMs: 0,
       liveEvents: [],

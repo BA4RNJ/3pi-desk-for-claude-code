@@ -722,6 +722,10 @@ export interface DeskTabInput {
   cwd: string
   title?: string
   sessionId?: string
+  /** Chat state known by the client that created the tab. */
+  model?: string
+  effort?: EffortSetting
+  permissionMode?: PermissionMode
 }
 
 export interface RemoteDeviceInfo {
