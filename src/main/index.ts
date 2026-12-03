@@ -341,7 +341,13 @@ async function openPathExternally(path: string): Promise<void> {
 }
 
 async function findSessionTranscript(sessionId: string): Promise<string | null> {
-  const projectsRoot = join(homedir(), '.claude', 'projects')
+  // Honor CLAUDE_CONFIG_DIR like settings.ts and session-copy.ts do; otherwise
+  // delete refuses to run for users who keep Claude data outside the default
+  // ~/.claude directory.
+  const projectsRoot = join(
+    process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'),
+    'projects'
+  )
   try {
     const entries = await readdir(projectsRoot, { withFileTypes: true })
     for (const entry of entries) {
