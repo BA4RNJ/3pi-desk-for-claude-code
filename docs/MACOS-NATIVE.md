@@ -2,7 +2,7 @@
 
 The Native SwiftUI channel is maintained alongside Electron. SwiftUI/AppKit provides the macOS
 frontend while the local Node bridge reuses existing TypeScript business services and Claude Agent
-SDK. It shares the Electron version and GitHub Release (currently `0.4.6`); macOS assets use the
+SDK. It shares the Electron version and GitHub Release (currently `0.4.7`); macOS assets use the
 `3pi-desk-<version>-macos-arm64.zip` filename.
 
 See [MACOS-UI-PARITY.md](MACOS-UI-PARITY.md) for the source-to-native interface inventory, remaining

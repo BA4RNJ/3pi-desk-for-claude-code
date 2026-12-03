@@ -5,6 +5,26 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.7] - 2026-12-04
+
+### Fixed
+
+- Windows drive and UNC paths are handled everywhere: project, tab and chat names no longer show
+  the full `C:\...` path; the file preview, rewind diff keys, extension scope and skill deletion
+  accept both separators. The 0.4.6 Windows installer predates these changes.
+- The **effort** selector stays visible when a provider catalog omits effort metadata. It falls
+  back to the default gateway levels (Low/High/Max), and selecting a level updates the chip.
+- The sidebar workspace card follows the project being viewed and the active tab instead of
+  staying on a previously opened project.
+- Importing an API profile now updates `lastChatSettings` and open tabs. New chats no longer send
+  the previous provider's model ID, which the new provider rejected as an invalid model name.
+  `DeskHub` keeps the model/effort/permission sent by the client instead of resetting tabs to the
+  hard-coded default model through `tabs:changed`.
+- `sessions:delete` honors `CLAUDE_CONFIG_DIR` when locating a transcript, so chats stored outside
+  `~/.claude` can be backed up and deleted instead of failing closed.
+- English mode now translates the user message actions (Restore/Edit/Withdraw/Branch/Copy) and the
+  tool card's “Open file” button.
+
 ## [0.4.6] - 2026-12-04
 
 ### Added

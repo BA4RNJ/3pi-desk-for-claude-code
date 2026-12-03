@@ -65,7 +65,7 @@ Claude Code Windows, Claude Code macOS, Claude Code plugin marketplace.
 - 三平台资产都发布在同一个 release 中，文件名用 `linux` / `windows` / `macos` 区分；
 - 应用数据目录、Claude 配置和聊天记录保持兼容。
 
-当前版本：`0.4.6`。
+当前版本：`0.4.7`。
 
 
 - **为什么做这个项目。** 它面向希望继续使用 Claude Code 工作流、但把模型指向**第三方
@@ -211,7 +211,7 @@ WSL2 专用构建已停止发布；仍可在 WSLg 中直接运行 Linux AppImage
 
 - **Linux**：默认 deb/AppImage 不包含 CLI；离线包 `npm run dist:linux:offline` 会把它放在
   `resources/app.asar.unpacked/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude`。
-- **macOS**：Electron 版同上；原生 SwiftUI 版（同一 release 的 `3pi-desk-0.4.6-macos-arm64.zip`）自带 Node、SDK 和 ARM64 CLI。
+- **macOS**：Electron 版同上；原生 SwiftUI 版（同一 release 的 `3pi-desk-0.4.7-macos-arm64.zip`）自带 Node、SDK 和 ARM64 CLI。
 - **源码版**：`npm install` 会安装当前平台的 CLI 包（约 314 MB），开发时直接使用它。
 
 如果你**已经安装过 Claude Code**，应用会优先复用它（通过 `PATH` 或官方安装器路径），并共享
@@ -610,7 +610,7 @@ If none is found, Settings and the main window offer a ~146 MB download or a fil
 - **Linux:** the default deb/AppImage does not include the CLI; `npm run dist:linux:offline`
   builds a package that puts it under `resources/app.asar.unpacked/...`.
 - **macOS:** the Electron build follows the same rules; the native SwiftUI build
-  (`3pi-desk-0.4.6-macos-arm64.zip` in the same release) bundles Node, the SDK, and the ARM64 CLI.
+  (`3pi-desk-0.4.7-macos-arm64.zip` in the same release) bundles Node, the SDK, and the ARM64 CLI.
 - **From source:** `npm install` pulls the current platform CLI package (~314 MB) for development.
 
 If you **already have Claude Code installed**, the app prefers it and shares the same
