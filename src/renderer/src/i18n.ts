@@ -995,8 +995,9 @@ const PHRASE_RULES: Array<[RegExp, string]> = [
 const SKIP_SELECTOR = [
   '[data-i18n-skip]',
   '.markdown',
+  // Keep the user's text and attachment names untranslated, but still walk
+  // the sibling action bar (Restore/Edit/Withdraw/Branch/Copy).
   '.user-bubble',
-  '.user-message-wrap',
   '.tool-body',
   '.tool-output',
   '.tool-terminal',

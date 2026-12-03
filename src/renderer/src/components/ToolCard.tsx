@@ -17,6 +17,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t } from '../i18n'
 import type { ToolBlock } from '../types'
 import { DiffView } from './DiffView'
 
@@ -139,7 +140,7 @@ function ToolBody({ tool, onOpenFile }: { tool: ToolBlock; onOpenFile?: (path: s
             <span className="tool-path">{filePath}</span>
             {onOpenFile && (
               <button type="button" className="mini-button" onClick={() => onOpenFile(filePath)}>
-                打开文件
+                {t('打开文件')}
               </button>
             )}
           </div>
@@ -161,7 +162,7 @@ function ToolBody({ tool, onOpenFile }: { tool: ToolBlock; onOpenFile?: (path: s
             <span className="tool-path">{filePath}</span>
             {onOpenFile && (
               <button type="button" className="mini-button" onClick={() => onOpenFile(filePath)}>
-                打开文件
+                {t('打开文件')}
               </button>
             )}
           </div>
@@ -200,7 +201,7 @@ function ToolBody({ tool, onOpenFile }: { tool: ToolBlock; onOpenFile?: (path: s
         <div className="tool-file-head">
           <span className="tool-path">{filePath}</span>
           <button type="button" className="mini-button" onClick={() => onOpenFile(filePath)}>
-            打开文件
+            {t('打开文件')}
           </button>
         </div>
       )}
