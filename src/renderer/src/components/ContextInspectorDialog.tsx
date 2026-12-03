@@ -6,13 +6,12 @@ import {
   GitBranch,
   Layers,
   Minimize2,
-  Sparkles,
   Terminal,
   User,
   X,
   Zap
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import type { ContextUsage, ModelOption } from '../../../shared/types'
 import type { TokenUsage, UIMessage } from '../types'
 import { formatCost, formatTokens, truncate } from '../lib/format'
@@ -43,6 +42,13 @@ const CATEGORY_COLOR: Record<ContextCategoryKey, string> = {
   tools: 'var(--amber)',
   assistant: 'var(--green)',
   user: 'var(--syntax-function)'
+}
+
+const HOTSPOT_LABEL: Record<string, string> = {
+  file: '文件',
+  tool: '工具输出',
+  assistant: '回复',
+  user: '提问'
 }
 
 export function ContextInspectorDialog({
@@ -79,180 +85,261 @@ export function ContextInspectorDialog({
     return undefined
   }, [messages])
 
+  const hasWindow = report.maxTokens > 0
+  const fill = hasWindow ? Math.min(100, Math.max(0, report.fillPercentage)) : 0
+  const remaining = hasWindow
+    ? Math.max(0, report.maxTokens - report.usedTokens)
+    : 0
+  const categories = report.categories.filter((category) => category.tokens > 0)
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="dialog context-inspector-dialog"
+        className="dialog context-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="上下文用量"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          className="dialog-close"
-          onClick={onClose}
-          aria-label="关闭"
-        >
-          <X size={16} />
-        </button>
-
-        <div className="context-inspector-head">
-          <div className="context-inspector-title-wrap">
-            <span className="context-inspector-badge">
-              <Gauge size={18} />
+        <header className="context-head">
+          <div className="context-heading">
+            <span className="context-badge">
+              <Gauge size={20} />
             </span>
-            <div>
-              <h2>上下文与内存透视台</h2>
-              <p className="dialog-sub">
+            <div className="context-heading-copy">
+              <h2>上下文用量</h2>
+              <p className="context-sub">
                 <span data-i18n-skip={title !== '新对话' ? 'true' : undefined}>
                   {title}
-                </span>{' '}
-                · 实时剖析当前窗口 Token 构成与高消耗热点
+                </span>
+                <span className="context-dot">·</span>
+                看清当前对话用了多少空间，以及哪些内容最占地方
               </p>
             </div>
           </div>
-        </div>
+          <button
+            type="button"
+            className="dialog-close context-close"
+            onClick={onClose}
+            aria-label="关闭"
+          >
+            <X size={16} />
+          </button>
+        </header>
 
-        <div className="context-kpi-grid">
-          <div className="context-kpi-card">
-            <span className="context-kpi-label">
-              <Layers size={13} /> 当前窗口占用
-            </span>
-            <strong className={report.fillPercentage > 85 ? 'stats-warn' : ''}>
-              {formatTokens(report.usedTokens)} / {formatTokens(report.maxTokens)}
-            </strong>
-            <small>使用率 {report.fillPercentage}%</small>
-          </div>
-
-          <div className="context-kpi-card">
-            <span className="context-kpi-label">
-              <Zap size={13} /> 提示词缓存命中率
-            </span>
-            <strong>{report.cacheHitRate}%</strong>
-            <small>已命中 {formatTokens(report.cacheReadTokens)} tokens</small>
-          </div>
-
-          <div className="context-kpi-card">
-            <span className="context-kpi-label">
-              <Activity size={13} /> 对话轮次与工具
-            </span>
-            <strong>
-              {report.turnCount} 轮 · {report.toolCallCount} 次调用
-            </strong>
-            <small>
-              本会话累计费用{' '}
-              {usageSummary.costUsd > 0 ? formatCost(usageSummary.costUsd) : '$0.00'}
-            </small>
-          </div>
-        </div>
-
-        <div className="context-section">
-          <div className="context-section-head">
-            <strong>上下文窗口构成剖析</strong>
-            <small>按类别统计当前上下文中的 Token 权重分布</small>
-          </div>
-
-          <div className="context-stack-bar" role="img" aria-label="上下文 Token 构成条形图">
-            {report.categories
-              .filter((cat) => cat.tokens > 0)
-              .map((cat) => (
-                <div
-                  key={cat.key}
-                  className="context-stack-segment"
-                  style={{
-                    width: `${Math.max(3, cat.percentage)}%`,
-                    background: CATEGORY_COLOR[cat.key]
-                  }}
-                  title={`${cat.label}: ${formatTokens(cat.tokens)} (${cat.percentage}%)`}
-                />
-              ))}
-          </div>
-
-          <div className="context-category-list">
-            {report.categories.map((cat) => (
-              <div key={cat.key} className="context-category-row">
-                <span
-                  className="context-category-dot"
-                  style={{ background: CATEGORY_COLOR[cat.key] }}
-                />
-                <span className="context-category-name">{cat.label}</span>
-                <span className="context-category-meta">
-                  {cat.key !== 'system' ? `${cat.count} 项` : '基准'}
-                </span>
-                <strong className="context-category-tokens">
-                  {formatTokens(cat.tokens)}
-                </strong>
-                <span className="context-category-pct">{cat.percentage}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="context-section">
-          <div className="context-section-head">
-            <strong>高消耗上下文热点排行（Top Token 占用）</strong>
-            <small>点击任意条目可直接定位到对应对话位置或从该处创建精简分支</small>
-          </div>
-
-          {report.hotspots.length === 0 ? (
-            <div className="context-empty">
-              当前对话还没有明显的上下文占用热点。发送消息或调用工具后将在此实时列出。
-            </div>
-          ) : (
-            <div className="context-hotspot-list">
-              {report.hotspots.map((item) => {
-                const Icon =
-                  item.kind === 'file'
-                    ? FileCode2
-                    : item.kind === 'tool'
-                      ? Terminal
-                      : item.kind === 'assistant'
-                        ? Bot
-                        : User
-                return (
-                  <div key={item.id} className="context-hotspot-row">
-                    <span className={`context-hotspot-icon is-${item.kind}`}>
-                      <Icon size={14} />
-                    </span>
-                    <div className="context-hotspot-copy">
-                      <strong title={item.title}>{truncate(item.title, 68)}</strong>
-                      <small>{item.subtitle}</small>
-                    </div>
-                    <div className="context-hotspot-stats">
-                      <strong>~{formatTokens(item.tokens)} tok</strong>
-                      <small>占 {item.sharePercent}%</small>
-                    </div>
-                    {onJumpToMessage && (
-                      <button
-                        type="button"
-                        className="mini-button"
-                        onClick={() => {
-                          onJumpToMessage(item.messageId)
-                          onClose()
-                        }}
-                      >
-                        定位
-                      </button>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="context-inspector-footer">
-          <div className="context-inspector-actions-left">
-            <button
-              type="button"
-              className="button ghost"
-              onClick={() => {
-                onClose()
-                onOpenUsageSettings()
-              }}
+        <div className="context-body">
+          <section className="context-hero">
+            <div
+              className={`context-ring ${fill > 85 ? 'is-warn' : ''}`}
+              style={
+                {
+                  '--context-fill': `${fill * 3.6}deg`
+                } as CSSProperties
+              }
+              role="img"
+              aria-label={hasWindow ? `已使用 ${fill}%` : '上下文窗口未知'}
             >
-              查看全局用量看板
-            </button>
+              <div className="context-ring-inner">
+                <strong>{hasWindow ? `${fill}%` : '—'}</strong>
+                <small>{hasWindow ? '已使用' : '窗口未知'}</small>
+              </div>
+            </div>
+
+            <div className="context-hero-copy">
+              <strong className={fill > 85 ? 'stats-warn' : ''}>
+                {formatTokens(report.usedTokens)} tokens
+              </strong>
+              <p>
+                {hasWindow
+                  ? `上限 ${formatTokens(report.maxTokens)} tokens，还可容纳约 ${formatTokens(
+                      remaining
+                    )} tokens。`
+                  : '供应商没有返回上下文窗口大小，这里只能显示已用量。'}
+              </p>
+              <div className="context-hero-foot">
+                <span>
+                  <Layers size={12} /> {`${messages.length} 条消息`}
+                </span>
+                <span>
+                  <Bot size={12} /> {`${report.turnCount} 轮对话`}
+                </span>
+                <span>
+                  <Terminal size={12} /> {`${report.toolCallCount} 次工具调用`}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <div className="context-stat-row">
+            <div className="context-stat">
+              <span className="context-stat-label">
+                <Zap size={12} /> 缓存命中
+              </span>
+              <strong>
+                {report.cacheHitRate > 0 ? `${report.cacheHitRate}%` : '—'}
+              </strong>
+              <small>重复内容直接复用，费用更低</small>
+            </div>
+            <div className="context-stat">
+              <span className="context-stat-label">
+                <Activity size={12} /> 本次费用
+              </span>
+              <strong>
+                {usageSummary.costUsd > 0
+                  ? formatCost(usageSummary.costUsd)
+                  : '$0.00'}
+              </strong>
+              <small>当前对话累计消耗</small>
+            </div>
+            <div className="context-stat">
+              <span className="context-stat-label">
+                <Gauge size={12} /> 空间状态
+              </span>
+              <strong className={fill > 85 ? 'stats-warn' : ''}>
+                {hasWindow ? (fill > 85 ? '偏满' : fill > 60 ? '适中' : '充足') : '未知'}
+              </strong>
+              <small>
+                {hasWindow
+                  ? '超过 85% 建议压缩上下文'
+                  : '可手动设置模型上下文窗口'}
+              </small>
+            </div>
           </div>
-          <div className="context-inspector-actions-right">
+
+          <section className="context-block">
+            <div className="context-block-head">
+              <strong>空间都用在哪了</strong>
+              <small>按内容类型估算，系统提示与工具定义为近似值。</small>
+            </div>
+
+            {categories.length === 0 ? (
+              <div className="context-empty">还没有可统计的内容。</div>
+            ) : (
+              <>
+                <div
+                  className="context-bar"
+                  role="img"
+                  aria-label="上下文构成条形图"
+                >
+                  {categories.map((category) => (
+                    <div
+                      key={category.key}
+                      className="context-bar-segment"
+                      style={{
+                        width: `${Math.max(2, category.percentage)}%`,
+                        background: CATEGORY_COLOR[category.key]
+                      }}
+                      title={`${category.label}: ${formatTokens(
+                        category.tokens
+                      )} tokens`}
+                    />
+                  ))}
+                </div>
+
+                <ul className="context-legend">
+                  {categories.map((category) => (
+                    <li key={category.key} className="context-legend-row">
+                      <span
+                        className="context-legend-dot"
+                        style={{ background: CATEGORY_COLOR[category.key] }}
+                      />
+                      <div className="context-legend-copy">
+                        <strong>{category.label}</strong>
+                        <small>
+                          {category.key === 'system'
+                            ? '固定开销'
+                            : `${category.count} 项`}
+                        </small>
+                      </div>
+                      <span className="context-legend-tokens">
+                        {formatTokens(category.tokens)}
+                      </span>
+                      <span className="context-legend-pct">
+                        {category.percentage}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          <section className="context-block">
+            <div className="context-block-head">
+              <strong>最占空间的内容</strong>
+              <small>点击「定位」跳到对话中的位置，方便决定压缩还是分支。</small>
+            </div>
+
+            {report.hotspots.length === 0 ? (
+              <div className="context-empty">
+                还没有明显占用。发送消息或调用工具后会在这里实时列出。
+              </div>
+            ) : (
+              <ul className="context-hotspots">
+                {report.hotspots.map((item) => {
+                  const Icon =
+                    item.kind === 'file'
+                      ? FileCode2
+                      : item.kind === 'tool'
+                        ? Terminal
+                        : item.kind === 'assistant'
+                          ? Bot
+                          : User
+                  return (
+                    <li key={item.id} className="context-hotspot-row">
+                      <span className={`context-hotspot-icon is-${item.kind}`}>
+                        <Icon size={14} />
+                      </span>
+                      <div className="context-hotspot-copy">
+                        <strong title={item.title} data-i18n-skip="true">
+                          {truncate(item.title, 72)}
+                        </strong>
+                        <small>
+                          {HOTSPOT_LABEL[item.kind] || '内容'}
+                          {item.subtitle ? (
+                            <>
+                              {' · '}
+                              <span>{item.subtitle}</span>
+                            </>
+                          ) : null}
+                        </small>
+                      </div>
+                      <div className="context-hotspot-metrics">
+                        <strong>{formatTokens(item.tokens)}</strong>
+                        <small>{item.sharePercent}%</small>
+                      </div>
+                      {onJumpToMessage && (
+                        <button
+                          type="button"
+                          className="mini-button"
+                          onClick={() => {
+                            onJumpToMessage(item.messageId)
+                            onClose()
+                          }}
+                        >
+                          定位
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <footer className="context-foot">
+          <button
+            type="button"
+            className="button ghost"
+            onClick={() => {
+              onClose()
+              onOpenUsageSettings()
+            }}
+          >
+            查看全局用量
+          </button>
+          <div className="context-foot-actions">
             {lastMessageWithTranscript?.transcriptId && (
               <button
                 type="button"
@@ -262,9 +349,9 @@ export function ContextInspectorDialog({
                   onForkFromMessage(lastMessageWithTranscript.id)
                   onClose()
                 }}
-                title="从当前节点衍生一个全新分支会话"
+                title="基于最近一条消息创建新分支，当前对话保持不变"
               >
-                <GitBranch size={14} /> 衍生新分支会话
+                <GitBranch size={14} /> 从最近消息分支
               </button>
             )}
             <button
@@ -275,13 +362,12 @@ export function ContextInspectorDialog({
                 onCompactContext()
                 onClose()
               }}
-              title="向 Claude Code 发送 /compact 立即压缩历史上下文以释放窗口空间"
+              title="让 Claude 总结历史对话，释放上下文空间（发送 /compact）"
             >
-              <Minimize2 size={14} />
-              <Sparkles size={13} /> 一键压缩上下文 (/compact)
+              <Minimize2 size={14} /> 压缩上下文
             </button>
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   )

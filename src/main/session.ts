@@ -26,6 +26,11 @@ import type {
 } from '../shared/types'
 import { SUPPORTED_IMAGE_MEDIA_TYPES, isSvgFile } from '../shared/attachments'
 import { isWebSearchConfigured, type WebSearchRuntimeConfig } from '../shared/web-search'
+import {
+  applyContextWindowOverride,
+  type ContextWindowSource,
+  type ResolvedContextWindow
+} from '../shared/model-context'
 import { ensureClaudeExecutable, resolveClaudeExecutable } from './claude-cli'
 import { createWebSearchMcpServer } from './web-search-mcp'
 
@@ -45,6 +50,8 @@ export interface StartOptions extends SessionStartOptions {
   allowedTools?: string[]
   disallowedTools?: string[]
   contextWindow?: number
+  /** Where the window came from; user overrides are authoritative. */
+  contextWindowSource?: ContextWindowSource
   /** API provider id, used to decide whether native WebSearch is usable. */
   apiProviderId?: string
   /** App-level search that works with third-party providers. */
@@ -138,6 +145,7 @@ export class SessionManager {
     | 'extraArgs'
     | 'maxBudgetUsd'
     | 'contextWindow'
+    | 'contextWindowSource'
     | 'additionalDirectories'
     | 'allowedTools'
     | 'disallowedTools'
@@ -193,6 +201,7 @@ export class SessionManager {
       extraArgs: options.extraArgs,
       maxBudgetUsd: options.maxBudgetUsd,
       contextWindow: options.contextWindow,
+      contextWindowSource: options.contextWindowSource,
       additionalDirectories: options.additionalDirectories,
       allowedTools: options.allowedTools,
       disallowedTools: options.disallowedTools,
@@ -200,6 +209,15 @@ export class SessionManager {
       webSearch: options.webSearch
     }
     this.pendingTurns = 0
+    const optimisticContext =
+      options.contextWindow && options.contextWindow > 0
+        ? {
+            used: 0,
+            max: options.contextWindow,
+            percentage: 0,
+            model: options.model || this.state.model || 'deepseek-v4.1-flash'
+          }
+        : undefined
     this.state = {
       running: false,
       connecting: true,
@@ -209,7 +227,10 @@ export class SessionManager {
       effort: options.effort || this.state.effort || 'default',
       sessionId: options.resume,
       stats: undefined,
-      context: undefined,
+      // Show the provider's real window immediately; the CLI's first context
+      // report may arrive only after a turn and otherwise leaves the UI at its
+      // 200k unknown-model default.
+      context: optimisticContext,
       pendingTurns: 0
     }
     this.emitState()
@@ -388,7 +409,11 @@ export class SessionManager {
     }
   }
 
-  async setModel(model: string, contextWindow?: number): Promise<void> {
+  async setModel(
+    model: string,
+    contextWindow?: number,
+    contextWindowSource?: ContextWindowSource
+  ): Promise<void> {
     if (!model) return
     const windowChanged = contextWindow !== this.lastExtras.contextWindow
     if (windowChanged && this.query) {
@@ -402,7 +427,8 @@ export class SessionManager {
         effort: this.state.effort,
         resume: this.state.sessionId,
         ...this.lastExtras,
-        contextWindow
+        contextWindow,
+        contextWindowSource
       })
       return
     }
@@ -411,6 +437,15 @@ export class SessionManager {
     }
     this.state.model = model
     this.lastExtras.contextWindow = contextWindow
+    this.lastExtras.contextWindowSource = contextWindowSource
+    if (contextWindow && contextWindow > 0) {
+      this.state.context = this.correctContextUsage({
+        used: this.state.context?.used ?? 0,
+        max: contextWindow,
+        percentage: this.state.context?.percentage ?? 0,
+        model
+      })
+    }
     this.emitState()
   }
 
@@ -458,12 +493,12 @@ export class SessionManager {
   async contextUsage(): Promise<ContextUsage> {
     if (!this.query) throw new Error('Chat has not started.')
     const usage = await this.query.getContextUsage({ detail: 'summary' })
-    const context: ContextUsage = {
+    const context = this.correctContextUsage({
       used: usage.totalTokens,
       max: usage.maxTokens,
       percentage: usage.percentage,
       model: usage.model
-    }
+    })
     this.state.context = context
     this.emitState()
     return context
@@ -751,6 +786,16 @@ export class SessionManager {
     })
   }
 
+  private resolvedContextWindow(): ResolvedContextWindow | undefined {
+    const window = this.lastExtras.contextWindow
+    if (!window || window <= 0) return undefined
+    return { window, source: this.lastExtras.contextWindowSource || 'catalog' }
+  }
+
+  private correctContextUsage(context: ContextUsage): ContextUsage {
+    return applyContextWindowOverride(context, this.resolvedContextWindow())
+  }
+
   private async refreshContextUsage(): Promise<void> {
     const activeQuery = this.query
     if (!activeQuery) return
@@ -758,12 +803,12 @@ export class SessionManager {
     try {
       const usage = await activeQuery.getContextUsage({ detail: 'summary' })
       if (generation !== this.generation) return
-      this.state.context = {
+      this.state.context = this.correctContextUsage({
         used: usage.totalTokens,
         max: usage.maxTokens,
         percentage: usage.percentage,
         model: usage.model
-      }
+      })
       this.emitState()
     } catch {
       // context usage is best-effort

@@ -137,8 +137,8 @@ export function inspectContext(options: {
           kind: 'user',
           title: message.text.trim().slice(0, 64) || '（用户附件消息）',
           subtitle: message.attachments?.length
-            ? `用户提问 · ${message.attachments.length} 个附件`
-            : '用户提问',
+            ? `${message.attachments.length} 个附件`
+            : '',
           tokens: msgTokens
         })
       }
@@ -173,7 +173,7 @@ export function inspectContext(options: {
               messageId: message.id,
               kind: 'file',
               title: summarizeToolTarget(block),
-              subtitle: `${block.name} · 文件上下文`,
+              subtitle: block.name,
               tokens: blockTokens
             })
           } else {
@@ -184,7 +184,7 @@ export function inspectContext(options: {
               messageId: message.id,
               kind: 'tool',
               title: summarizeToolTarget(block),
-              subtitle: `${block.name} · 工具输出`,
+              subtitle: block.name,
               tokens: blockTokens
             })
           }
@@ -197,7 +197,7 @@ export function inspectContext(options: {
           messageId: message.id,
           kind: 'assistant',
           title: replyPreview || 'AI 回复与思考',
-          subtitle: 'AI 回复与推理',
+          subtitle: '',
           tokens: replyTextTokens
         })
       }
@@ -207,10 +207,10 @@ export function inspectContext(options: {
   const rawTranscriptTotal =
     rawFilesTokens + rawToolsTokens + rawAssistantTokens + rawUserTokens
 
-  const maxTokens =
-    context?.max ||
-    modelMeta?.contextWindow ||
-    200_000
+  // Never invent Claude Code's 200k unknown-model default here: if neither the
+  // session nor the model catalog knows the window, report 0 so the UI can say
+  // "unknown" instead of showing a wrong denominator for every model.
+  const maxTokens = context?.max || modelMeta?.contextWindow || 0
 
   // Baseline system prompt + CLAUDE.md + MCP tool definitions overhead (~4,200 tokens when active)
   const defaultSystemBaseline = messages.length > 0 ? 4200 : 0
@@ -220,7 +220,9 @@ export function inspectContext(options: {
     (rawTranscriptTotal > 0
       ? rawTranscriptTotal + defaultSystemBaseline
       : usageSummary.inputTokens > 0
-        ? Math.min(maxTokens, usageSummary.inputTokens + usageSummary.outputTokens)
+        ? maxTokens > 0
+          ? Math.min(maxTokens, usageSummary.inputTokens + usageSummary.outputTokens)
+          : usageSummary.inputTokens + usageSummary.outputTokens
         : 0)
 
   let systemTokens = defaultSystemBaseline
@@ -252,35 +254,35 @@ export function inspectContext(options: {
   const categories: ContextCategorySlice[] = [
     {
       key: 'system' as const,
-      label: '系统提示词 & MCP 工具定义',
+      label: '系统提示与工具定义',
       tokens: systemTokens,
       percentage: Math.round((systemTokens / totalCategorized) * 100),
       count: 1
     },
     {
       key: 'files' as const,
-      label: '文件读写与代码上下文',
+      label: '文件内容',
       tokens: scaledFiles,
       percentage: Math.round((scaledFiles / totalCategorized) * 100),
       count: filesCount
     },
     {
       key: 'tools' as const,
-      label: '命令执行与工具输出',
+      label: '命令与工具输出',
       tokens: scaledTools,
       percentage: Math.round((scaledTools / totalCategorized) * 100),
       count: toolsCount
     },
     {
       key: 'assistant' as const,
-      label: 'AI 回复与思考过程',
+      label: 'AI 回复与思考',
       tokens: scaledAssistant,
       percentage: Math.round((scaledAssistant / totalCategorized) * 100),
       count: assistantCount
     },
     {
       key: 'user' as const,
-      label: '用户提问与附件',
+      label: '你的提问',
       tokens: scaledUser,
       percentage: Math.round((scaledUser / totalCategorized) * 100),
       count: userCount

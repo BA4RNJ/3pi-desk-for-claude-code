@@ -101,7 +101,12 @@ Key components:
 - `WorkspaceManager.tsx` — recent workspaces window.
 - `TabBar.tsx` — concurrent chat tabs.
 - `Sidebar.tsx` — brand, workspaces, chat search/list/menu, settings.
-- `TopBar.tsx` — title, file panel, usage, tasks, working state.
+- `TopBar.tsx` — title, file panel, usage, tasks, working state, and the cockpit entry.
+- `SubagentCockpit.tsx` — per-chat subagent monitor opened from the tab badge or top-bar pill;
+  merges `Task`/`Agent` tool cards with `task_started/progress/notification` events
+  (`lib/subagents.ts`) to show goals, live tool activity, nesting, and results.
+- `ContextInspectorDialog.tsx` — plain-language context usage: fill ring, cache/cost,
+  category breakdown, and the largest items (`lib/context-inspector.ts`).
 - `ComposerControls.tsx` — model, effort, permission mode, and chat view toggles below the composer.
 - `Dropdown.tsx` — shared dropdown used by TopBar and ComposerControls.
 - `HomeView.tsx` — project directory home with project search and recent activity.
@@ -204,11 +209,22 @@ console.log("missing:",[...invoke].filter(x=>!handle.has(x)));
   - `additionalDirectories`, `allowedTools`, `disallowedTools`, `maxBudgetUsd`
   - `extraArgs` for IDE/Chrome flags
   - `env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: \`3pi-desk/${app.getVersion()}\` }`, plus
-    `CLAUDE_CODE_MAX_CONTEXT_TOKENS` from `findModelContextWindow()` in `main/models.ts`.
-    Claude Code defaults to 200k for model IDs it does not recognize; the gateway catalog's
-    per-model `limit.context` must be passed so DeepSeek (1M) and other gateway models use their
-    real window. Do not hardcode a single window. Switching to a model with a different window
-    restarts the session with `resume`; same-window switches use `query.setModel()` live.
+    `CLAUDE_CODE_MAX_CONTEXT_TOKENS` from `resolveKnownModelContextWindow()` in
+    `main/models.ts`. Claude Code defaults to 200k for model IDs it does not recognize, so every
+    provider/model path must supply its real window. Resolution order: an explicit
+    `CustomModel.contextWindow` (user override) → the live/persisted catalog → the shipped
+    provider fallback. `main/models.ts` merges every `/models` endpoint a gateway exposes and
+    parses `limit.context`, `context_length`, `max_model_len`, nested `model_info` blocks, and
+    `1M`-style strings (`shared/model-context.ts`).
+  - `SessionManager` starts with an optimistic `state.context` using that window, and
+    `applyContextWindowOverride()` replaces the CLI's 200k unknown-model report with the resolved
+    value. Do not remove this correction: `getContextUsage()` can still return 200k even while the
+    env var is set, and the UI would then show the wrong denominator. Switching to a model with a
+    different window restarts the session with `resume`; same-window switches use
+    `query.setModel()` live.
+  - When neither the provider nor the user supplies a window, the UI shows "unknown" instead of
+    fabricating 200k. Users can pin any model from Settings → API by adding a custom entry with the
+    same model ID and a context window.
 - **Packaged binary path**: when the CLI is bundled (offline build), the SDK resolves it inside
   `app.asar`, which cannot be spawned (`spawn ENOTDIR`). `resolveClaudeExecutable()` in
   `main/claude-cli.ts` replaces `app.asar` with `app.asar.unpacked` and is passed as
@@ -353,7 +369,9 @@ native bridge bundles them.
   `ANTHROPIC_API_KEY` accordingly. Custom providers cannot be guessed: the user must supply a
   model ID if the endpoint has no model list.
 - Custom models are merged into `getModels()` for the active provider only. Their optional
-  `contextWindow` feeds `CLAUDE_CODE_MAX_CONTEXT_TOKENS` exactly like a catalog model. Do not
+  `contextWindow` is an authoritative per-model override (source `user`): it takes precedence over
+  catalog discovery, feeds `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, and replaces the CLI's reported
+  window. It is also the universal escape hatch for APIs that expose no window metadata. Do not
   hardcode a single context window.
 - If the model list cannot be fetched, non-OpenCode providers do not fall back to the bundled
   DeepSeek models; they keep the configured model and custom entries.

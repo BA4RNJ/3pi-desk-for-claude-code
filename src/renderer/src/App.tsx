@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
 import { ArrowLeftRight, Columns2, Menu, X } from 'lucide-react'
 import type {
   Attachment,
@@ -27,7 +33,6 @@ import { CopySessionDialog } from './components/CopySessionDialog'
 import { FilePanel } from './components/FilePanel'
 import { FilePreviewDialog } from './components/FilePreviewDialog'
 import { HomeView } from './components/HomeView'
-import { MissionControlView } from './components/MissionControlView'
 import { PermissionBar } from './components/PermissionBar'
 import { ProjectView } from './components/ProjectView'
 import { QuestionBar } from './components/QuestionBar'
@@ -35,6 +40,8 @@ import { RenameDialog } from './components/RenameDialog'
 import { RewindDialog } from './components/RewindDialog'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { Sidebar } from './components/Sidebar'
+import { SubagentCockpit } from './components/SubagentCockpit'
+import { countSubagents } from './lib/subagents'
 import { AppMark } from './components/AppMark'
 import { TabBar } from './components/TabBar'
 import { TagDialog } from './components/TagDialog'
@@ -101,10 +108,10 @@ export default function App() {
     | { kind: 'home' }
     | { kind: 'project'; cwd: string }
     | { kind: 'chat' }
-    | { kind: 'mission' }
   >({ kind: 'home' })
   const [splitTabId, setSplitTabId] = useState<string | null>(null)
   const [contextInspectorOpen, setContextInspectorOpen] = useState(false)
+  const [cockpitTabId, setCockpitTabId] = useState<string | null>(null)
   const [externalJumpTarget, setExternalJumpTarget] = useState<{
     id: string
     token: number
@@ -154,6 +161,9 @@ export default function App() {
     if (splitTabId && (!ids.has(splitTabId) || splitTabId === activeTabId)) {
       setSplitTabId(null)
     }
+    if (cockpitTabId && !ids.has(cockpitTabId)) {
+      setCockpitTabId(null)
+    }
     setComposerAttachments((previous) => {
       const next = Object.fromEntries(
         Object.entries(previous).filter(([id]) => ids.has(id))
@@ -166,7 +176,7 @@ export default function App() {
       )
       return Object.keys(next).length === Object.keys(previous).length ? previous : next
     })
-  }, [activeTabId, desk.tabOrder, splitTabId])
+  }, [activeTabId, cockpitTabId, desk.tabOrder, splitTabId])
 
   useEffect(() => {
     if (projectSettingsInitialized.current || !desk.settings) return
@@ -197,11 +207,9 @@ export default function App() {
         ? `${desk.language === 'zh' ? '项目' : 'Projects'} · 3PI Desk`
         : deskView.kind === 'project'
           ? `${basename(deskView.cwd)} · 3PI Desk`
-          : deskView.kind === 'mission'
-            ? `${desk.language === 'zh' ? '并行驾驶舱' : 'Mission Control'} · 3PI Desk`
-            : activeTab?.title
-              ? `${activeTab.title} · 3PI Desk`
-              : '3PI Desk'
+          : activeTab?.title
+            ? `${activeTab.title} · 3PI Desk`
+            : '3PI Desk'
     document.title = title
   }, [activeTab?.title, desk.language, deskView])
 
@@ -267,13 +275,12 @@ export default function App() {
         event.key.toLowerCase() === 'm'
       ) {
         event.preventDefault()
-        setDeskView((prev) =>
-          prev.kind === 'mission'
-            ? activeTab
-              ? { kind: 'chat' }
-              : { kind: 'home' }
-            : { kind: 'mission' }
-        )
+        if (desk.activeTabId) {
+          setDeskView({ kind: 'chat' })
+          setCockpitTabId((current) =>
+            current === desk.activeTabId ? null : desk.activeTabId
+          )
+        }
       }
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -354,6 +361,12 @@ export default function App() {
     setDeskView({ kind: 'chat' })
     void desk.selectSession(session.sessionId, cwd || session.cwd)
   }
+  const openCockpit = (tabId: string): void => {
+    if (!desk.tabs[tabId]) return
+    setDeskView({ kind: 'chat' })
+    if (tabId !== desk.activeTabId) desk.activateTab(tabId)
+    setCockpitTabId(tabId)
+  }
 
   if (!desk.booted) {
     return (
@@ -366,8 +379,12 @@ export default function App() {
   }
 
   const activeSessionId = activeTab?.sessionId
+  const activeSubagents = activeTab
+    ? countSubagents(activeTab)
+    : { total: 0, running: 0 }
   const splitTab =
     splitTabId && splitTabId !== activeTabId ? desk.tabs[splitTabId] : undefined
+  const cockpitTab = cockpitTabId ? desk.tabs[cockpitTabId] : undefined
   // The global request is only used for the cross-view notification toast.
   // Inline prompts must belong to the conversation that is on screen.
   const permission = desk.currentPermission
@@ -417,19 +434,19 @@ export default function App() {
       hint: 'Ctrl/Cmd + N',
       run: startChatHere
     },
-    {
-      id: 'mission-control',
-      label: '打开多 Agent 并行驾驶舱',
-      hint: 'Ctrl/Cmd + Shift + M',
-      run: () =>
-        setDeskView((prev) =>
-          prev.kind === 'mission'
-            ? activeTab
-              ? { kind: 'chat' }
-              : { kind: 'home' }
-            : { kind: 'mission' }
-        )
-    },
+    ...(activeTab
+      ? [
+          {
+            id: 'subagent-cockpit',
+            label: '打开子代理驾驶舱',
+            hint: 'Ctrl/Cmd + Shift + M',
+            run: () => {
+              setDeskView({ kind: 'chat' })
+              setCockpitTabId(activeTab.id)
+            }
+          }
+        ]
+      : []),
     ...(desk.tabOrder.length > 1
       ? [
           {
@@ -444,7 +461,7 @@ export default function App() {
       ? [
           {
             id: 'context-inspector',
-            label: '打开上下文与内存透视台',
+            label: '查看上下文用量',
             run: () => setContextInspectorOpen(true)
           }
         ]
@@ -893,7 +910,9 @@ export default function App() {
               desk.setSettingsOpen(true)
             }}
             onOpenContextInspector={() => setContextInspectorOpen(true)}
-            onOpenMissionControl={() => setDeskView({ kind: 'mission' })}
+            onOpenCockpit={() => openCockpit(activeTab.id)}
+            subagentRunning={activeSubagents.running}
+            subagentTotal={activeSubagents.total}
             onToggleSplitView={toggleSplitView}
             onToggleFiles={() => setFilePanelOpen((open) => !open)}
             onOpenSearch={() => {
@@ -911,7 +930,7 @@ export default function App() {
           tabOrder={desk.tabOrder}
           activeTabId={desk.activeTabId}
           splitTabId={splitTab?.id || null}
-          missionOpen={deskView.kind === 'mission'}
+          cockpitTabId={cockpitTabId}
           onActivate={(id) => {
             openChatView()
             if (id === splitTabId) setSplitTabId(null)
@@ -921,15 +940,7 @@ export default function App() {
             openChatView()
             setSplitTabId((current) => (current === id ? null : id))
           }}
-          onToggleMission={() =>
-            setDeskView((prev) =>
-              prev.kind === 'mission'
-                ? activeTab
-                  ? { kind: 'chat' }
-                  : { kind: 'home' }
-                : { kind: 'mission' }
-            )
-          }
+          onOpenCockpit={openCockpit}
           onClose={desk.closeTab}
           onNew={startChatHere}
         />
@@ -944,32 +955,6 @@ export default function App() {
             desk.setSettingsOpen(true)
           }}
         />
-
-        {deskView.kind === 'mission' && (
-          <MissionControlView
-            tabs={desk.tabs}
-            tabOrder={desk.tabOrder}
-            activeTabId={desk.activeTabId}
-            splitTabId={splitTab?.id || null}
-            models={desk.models}
-            onOpenTab={(tabId) => {
-              setDeskView({ kind: 'chat' })
-              if (tabId === splitTabId) setSplitTabId(null)
-              desk.activateTab(tabId)
-            }}
-            onSplitWithTab={(primaryId, secondaryId) => {
-              setDeskView({ kind: 'chat' })
-              desk.activateTab(primaryId)
-              setSplitTabId(secondaryId)
-            }}
-            onStopTab={(tabId) => void desk.stopTab(tabId)}
-            onCloseTab={desk.closeTab}
-            onNewTab={startChatHere}
-            onRespondPermission={(tabId, req, decision, always) =>
-              void desk.respondPermission(tabId, req, decision, always)
-            }
-          />
-        )}
 
         {deskView.kind === 'home' && (
           <HomeView
@@ -1134,6 +1119,19 @@ export default function App() {
         />
       )}
 
+      {cockpitTab && (
+        <SubagentCockpit
+          tab={cockpitTab}
+          models={desk.models}
+          onStopTask={(taskId) => void desk.stopTask(taskId)}
+          onJumpToMessage={(messageId) => {
+            setDeskView({ kind: 'chat' })
+            setExternalJumpTarget({ id: messageId, token: Date.now() })
+          }}
+          onClose={() => setCockpitTabId(null)}
+        />
+      )}
+
       {contextInspectorOpen && activeTab && (
         <ContextInspectorDialog
           title={activeTab.title}
@@ -1226,7 +1224,7 @@ export default function App() {
         />
       )}
 
-      {deskView.kind !== 'chat' && deskView.kind !== 'mission' && permission && (
+      {deskView.kind !== 'chat' && permission && (
         <button
           type="button"
           className={`permission-toast ${

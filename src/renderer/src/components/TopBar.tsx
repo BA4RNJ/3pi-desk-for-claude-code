@@ -53,7 +53,9 @@ interface TopBarProps {
   onOpenHome: () => void
   onOpenUsage: () => void
   onOpenContextInspector?: () => void
-  onOpenMissionControl?: () => void
+  onOpenCockpit?: () => void
+  subagentRunning?: number
+  subagentTotal?: number
   onToggleSplitView?: () => void
   onToggleFiles: () => void
   onOpenSearch: () => void
@@ -80,7 +82,9 @@ export function TopBar({
   onOpenHome,
   onOpenUsage,
   onOpenContextInspector,
-  onOpenMissionControl,
+  onOpenCockpit,
+  subagentRunning = 0,
+  subagentTotal = 0,
   onToggleSplitView,
   onToggleFiles,
   onOpenSearch,
@@ -122,6 +126,22 @@ export function TopBar({
       <div className="topbar-title">
         <strong data-i18n-skip={title !== '新对话' ? 'true' : undefined}>{title}</strong>
         <span title={cwd}>{cwd ? basename(cwd) : '未选择目录'}</span>
+        {onOpenCockpit && (
+          <button
+            type="button"
+            className={`cockpit-entry ${subagentRunning > 0 ? 'is-running' : ''}`}
+            onClick={onOpenCockpit}
+            title="打开当前对话的子代理驾驶舱"
+          >
+            <Radar size={12} />
+            <span>驾驶舱</span>
+            {subagentTotal > 0 && (
+              <span className="cockpit-entry-count">
+                {subagentRunning > 0 ? subagentRunning : subagentTotal}
+              </span>
+            )}
+          </button>
+        )}
       </div>
 
       <div className="topbar-actions">
@@ -134,17 +154,6 @@ export function TopBar({
         >
           <Home size={15} />
         </button>
-        {onOpenMissionControl && (
-          <button
-            type="button"
-            className="icon-button topbar-icon"
-            onClick={onOpenMissionControl}
-            title="多 Agent 并行驾驶舱"
-            aria-label="多 Agent 并行驾驶舱"
-          >
-            <Radar size={15} />
-          </button>
-        )}
         {onToggleSplitView && (canSplit || splitActive) && (
           <button
             type="button"
@@ -178,7 +187,7 @@ export function TopBar({
           type="button"
           className="stats-chip stats-button"
           onClick={onOpenContextInspector || onOpenUsage}
-          title="上下文与内存透视台（点击剖析 Token 构成与热点）"
+          title="上下文用量（查看窗口占用与主要来源）"
         >
           {(usageSummary.inputTokens > 0 || usageSummary.outputTokens > 0) && (
             <span>

@@ -242,6 +242,8 @@ const DICTIONARY: Record<string, string> = {
   "当前模型": "Current model",
   "单价": "Pricing",
   "上下文窗口": "Context window",
+  "上下文窗口未知": "Context window unknown",
+  "供应商没有返回上下文窗口时，可用相同模型 ID 添加一条自定义模型并填写窗口；该值会覆盖 Claude Code 的 200K 默认值。": "If the provider omits the context window, add a custom model with the same ID and fill in the window; it overrides Claude Code's 200K unknown-model default.",
   "最大输出": "Max output",
   "思考强度": "Effort",
   "未设置": "Not set",
@@ -807,6 +809,105 @@ Object.assign(DICTIONARY, {
   '新消息将使用新账号': 'New messages will use the new account.'
 })
 
+Object.assign(DICTIONARY, {
+  // Subagent cockpit
+  '子代理驾驶舱': 'Subagent cockpit',
+  '子代理任务': 'Subagent task',
+  '未选择目录': 'No folder selected',
+  '驾驶舱': 'Cockpit',
+  '打开子代理驾驶舱': 'Open subagent cockpit',
+  '打开当前对话的子代理驾驶舱': 'Open the subagent cockpit for this chat',
+  '主线程': 'Main thread',
+  '正在执行': 'Running',
+  '空闲': 'Idle',
+  '个子代理': 'subagents',
+  '子代理总数': 'Subagents',
+  '本次对话': 'This chat',
+  '已完成': 'Completed',
+  '成功结束': 'Finished successfully',
+  '失败 / 停止': 'Failed / stopped',
+  '需要留意': 'Needs attention',
+  '当前对话还没有子代理': 'No subagents in this chat yet',
+  'Claude 在需要并行调查、搜索或执行独立任务时，会通过 Task 工具启动子代理。 子代理的工作目标、工具调用和结果会实时显示在这里。':
+    'Claude starts subagents through the Task tool when it needs parallel research, searches, or independent work. Their goals, tool calls, and results appear here live.',
+  '工作目标': 'Goal',
+  '展开目标': 'Show goal',
+  '收起目标': 'Hide goal',
+  '正在调用': 'Calling',
+  '工具调用': 'Tool calls',
+  '子代理正在思考，还没有调用工具。':
+    'The subagent is thinking and has not called a tool yet.',
+  '没有记录到工具调用。': 'No tool calls recorded.',
+  '后台任务只报告了调用次数，没有提供逐条工具记录。':
+    'The background task reported a call count but no per-call log.',
+  '结果': 'Result',
+  '来自后台任务事件': 'From background task events',
+  '实时更新中': 'Live',
+  '后台': 'Background',
+  '等待启动': 'Waiting to start',
+  '已失败': 'Failed',
+  '已停止': 'Stopped',
+  '停止这个子代理任务': 'Stop this subagent task',
+  '在对话中定位这条子代理调用': 'Locate this subagent call in the chat',
+  '在对话中定位': 'Locate in chat',
+  '展开详细过程': 'Show details',
+  '收起详细过程': 'Hide details',
+  '子代理由 Claude 通过 Task 工具启动；这里显示的是当前对话内的实时进度。':
+    'Subagents are started by Claude through the Task tool; this shows live progress inside the current chat.',
+
+  // Context usage
+  '上下文用量': 'Context usage',
+  '查看上下文用量': 'Show context usage',
+  '上下文用量（查看窗口占用与主要来源）':
+    'Context usage (window occupancy and main sources)',
+  '看清当前对话用了多少空间，以及哪些内容最占地方':
+    'See how much space this chat uses and what takes up the most.',
+  '已使用': 'used',
+  '窗口未知': 'Window unknown',
+  '供应商没有返回上下文窗口大小，这里只能显示已用量。':
+    'The provider did not report a context window, so only the used amount is shown.',
+  '缓存命中': 'Cache hits',
+  '重复内容直接复用，费用更低':
+    'Repeated content is reused from cache at a lower cost.',
+  '本次费用': 'Cost',
+  '当前对话累计消耗': 'Accumulated for this chat',
+  '空间状态': 'Space status',
+  '偏满': 'Almost full',
+  '适中': 'Moderate',
+  '充足': 'Plenty',
+  '未知': 'Unknown',
+  '超过 85% 建议压缩上下文': 'Compact above 85%',
+  '可手动设置模型上下文窗口': 'Set the model context window manually',
+  '空间都用在哪了': 'Where the space goes',
+  '按内容类型估算，系统提示与工具定义为近似值。':
+    'Estimated by content type; system prompt and tool definitions are approximate.',
+  '还没有可统计的内容。': 'Nothing to measure yet.',
+  '固定开销': 'Fixed overhead',
+  '最占空间的内容': 'Largest items',
+  '点击「定位」跳到对话中的位置，方便决定压缩还是分支。':
+    'Click Locate to jump to the message and decide whether to compact or branch.',
+  '还没有明显占用。发送消息或调用工具后会在这里实时列出。':
+    'No large items yet. Send a message or call a tool and they will appear here.',
+  '文件': 'Files',
+  '工具输出': 'Tool output',
+  '回复': 'Reply',
+  '提问': 'Prompt',
+  '定位': 'Locate',
+  '查看全局用量': 'View global usage',
+  '从最近消息分支': 'Branch from latest',
+  '压缩上下文': 'Compact context',
+  '基于最近一条消息创建新分支，当前对话保持不变':
+    'Create a new branch from the latest message; this chat stays unchanged',
+  '让 Claude 总结历史对话，释放上下文空间（发送 /compact）':
+    'Ask Claude to summarize the history and free context space (sends /compact)',
+  '系统提示与工具定义': 'System prompt & tool definitions',
+  '文件内容': 'File contents',
+  '命令与工具输出': 'Command & tool output',
+  'AI 回复与思考': 'AI replies & thinking',
+  '你的提问': 'Your prompts',
+  '上下文构成条形图': 'Context composition bar chart'
+})
+
 const PUNCTUATION: Record<string, string> = {
   '。': '.',
   '，': ', ',
@@ -870,7 +971,25 @@ const PHRASE_RULES: Array<[RegExp, string]> = [
   [/^(\d{4}-\d{2}-\d{2})（(\d+) 轮）$/, '$1 ($2 turns)'],
   [/^局域网: (.+)$/, 'LAN: $1'],
   [/^公网隧道: (.+)$/, 'Public tunnel: $1'],
-  [/^· 最新 (.+)$/, '· Latest $1']
+  [/^· 最新 (.+)$/, '· Latest $1'],
+  // Subagent cockpit
+  [/^子代理驾驶舱 · (\d+) 个正在工作$/, 'Subagent cockpit · $1 working'],
+  [/^子代理驾驶舱 · (\d+) 个子代理$/, 'Subagent cockpit · $1 subagents'],
+  [/^(\d+) 个子代理$/, '$1 subagents'],
+  [/^(\d+) 次工具调用$/, '$1 tool calls'],
+  [/^(\d+) 条进展$/, '$1 updates'],
+  [/^第 (\d+) 层$/, 'Level $1'],
+  [/^开始于 (.+)$/, 'Started $1'],
+  // Context usage
+  [/^(\d+) 条消息$/, '$1 messages'],
+  [/^(\d+) 轮对话$/, '$1 turns'],
+  [/^(\d+) 项$/, '$1 items'],
+  [/^已使用 (\d+)%$/, '$1% used'],
+  [/^(\d+) 个附件$/, '$1 attachments'],
+  [
+    /^上限 (.+)，还可容纳约 (.+)。$/,
+    'Limit $1, about $2 left.'
+  ]
 ]
 
 const SKIP_SELECTOR = [

@@ -1631,6 +1631,9 @@ export function SettingsDialog({
                         <Plus size={13} /> 添加模型
                       </button>
                     </div>
+                    <p className="settings-note">
+                      供应商没有返回上下文窗口时，可用相同模型 ID 添加一条自定义模型并填写窗口；该值会覆盖 Claude Code 的 200K 默认值。
+                    </p>
                     {providerModels.length > 0 && (
                       <div className="directory-list">
                         {providerModels.map((entry) => (

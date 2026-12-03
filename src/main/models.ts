@@ -12,6 +12,14 @@ import type {
 } from '../shared/types'
 import { getApiCredentials, getApiSettings, getCustomModels } from './settings'
 import { findProviderPreset } from '../shared/providers'
+import {
+  findModelOption,
+  hasContextWindows,
+  mergeModelCatalogs,
+  normalizeModelKey,
+  readModelContextWindow,
+  type ResolvedContextWindow
+} from '../shared/model-context'
 
 const FALLBACK_MODELS: ModelOption[] = [
   {
@@ -120,12 +128,7 @@ function findContextWindow(
   models: ModelOption[],
   id: string
 ): number | undefined {
-  return models.find(
-    (model) =>
-      model.id === id ||
-      model.name === id ||
-      model.id === id.split('/').at(-1)
-  )?.contextWindow
+  return findModelOption(models, id)?.contextWindow
 }
 
 function isDefaultProvider(providerId: string, baseUrl: string): boolean {
@@ -272,12 +275,7 @@ function parseModel(raw: Record<string, any>): ModelOption {
       }
     : undefined
 
-  const contextWindow =
-    raw.limit?.context ??
-    raw.context_length ??
-    raw.context_window ??
-    raw.max_context_length ??
-    raw.top_provider?.context_length
+  const contextWindow = readModelContextWindow(raw)
   const maxOutput =
     raw.limit?.output ??
     raw.max_output_tokens ??
@@ -297,7 +295,7 @@ function parseModel(raw: Record<string, any>): ModelOption {
       : raw.owned_by
         ? `By ${String(raw.owned_by)}`
         : undefined,
-    contextWindow: contextWindow ? Number(contextWindow) : undefined,
+    contextWindow,
     maxOutput: maxOutput ? Number(maxOutput) : undefined,
     effortLevels: Array.isArray(effort)
       ? (effort.filter((level) =>
@@ -321,6 +319,12 @@ async function requestModels(
 ): Promise<{ models: ModelOption[]; status: number; authMode: ApiAuthMode }> {
   let lastError: unknown = null
   let lastStatus = 0
+  // Gateways often expose several model endpoints: one sparse compatibility
+  // list, one rich catalog. Keep the union so a context window discovered by
+  // any endpoint survives, instead of letting the first 200 response win.
+  let best: ModelOption[] | null = null
+  let bestStatus = 0
+  let bestAuthMode: ApiAuthMode | undefined
   for (const url of modelsUrlCandidates(baseUrl)) {
     for (const mode of authModes(token, preferredAuthMode)) {
       try {
@@ -354,14 +358,27 @@ async function requestModels(
           .filter((item: any) => item?.id)
           .map((item: any) => parseModel(item))
           .sort((a: ModelOption, b: ModelOption) => a.name.localeCompare(b.name))
-        return {
-          models,
-          status: response.status,
-          authMode: toApiAuthMode(mode)
+        const merged: ModelOption[] = best ? mergeModelCatalogs(best, models) : models
+        best = merged
+        bestStatus = response.status
+        bestAuthMode = toApiAuthMode(mode)
+        if (hasContextWindows(merged)) {
+          return { models: merged, status: bestStatus, authMode: bestAuthMode }
         }
+        // A sparse list may still be followed by a richer endpoint.
+        break
       } catch (error) {
         lastError = error
       }
+    }
+  }
+  if (best) {
+    return {
+      models: best,
+      status: bestStatus,
+      authMode:
+        bestAuthMode ||
+        toApiAuthMode(preferredAuthMode === 'bearer' ? 'bearer' : 'key')
     }
   }
   const error =
@@ -435,13 +452,7 @@ export async function findModelContextWindow(
   const id = modelId || getApiSettings().model
   if (!id) return undefined
   const models = await getModels()
-  const match = models.find(
-    (model) =>
-      model.id === id ||
-      model.name === id ||
-      model.id === id.split('/').at(-1)
-  )
-  return match?.contextWindow
+  return findContextWindow(models, id)
 }
 
 /**
@@ -472,24 +483,71 @@ export function getCachedModelContextWindow(modelId?: string): number | undefine
 }
 
 /**
- * Last-resort synchronous lookup for a machine that has never completed model
- * discovery (fresh install / cleared cache). User-defined windows win, then the
- * static catalog shipped for the default gateway.
+ * A window the user set explicitly for this model. Custom entries also act as
+ * per-model overrides when their ID matches a discovered catalog entry, so
+ * every provider/model — including ones whose API exposes no window — can be
+ * pinned from Settings → API.
  */
-export function getFallbackModelContextWindow(modelId?: string): number | undefined {
+export function getUserModelContextWindow(modelId?: string): number | undefined {
   const id = modelId || getApiSettings().model
   if (!id) return undefined
   const providerId = getApiSettings().providerId || 'custom'
   const custom = getCustomModels().find(
     (entry) =>
-      entry.id === id &&
+      (entry.id === id ||
+        entry.name === id ||
+        entry.id === id.split('/').at(-1)) &&
       (!entry.providerId || entry.providerId === providerId) &&
       entry.contextWindow !== undefined &&
       entry.contextWindow > 0
   )
-  if (custom?.contextWindow) return custom.contextWindow
+  return custom?.contextWindow
+}
+
+/**
+ * Last-resort synchronous lookup for a machine that has never completed model
+ * discovery (fresh install / cleared cache). User-defined windows win, then the
+ * static catalog shipped for the default gateway.
+ */
+export function getFallbackModelContextWindow(modelId?: string): number | undefined {
+  const custom = getUserModelContextWindow(modelId)
+  if (custom) return custom
+  const id = modelId || getApiSettings().model
+  if (!id) return undefined
+  const providerId = getApiSettings().providerId || 'custom'
   if (!isDefaultProvider(providerId, getApiCredentials().baseUrl)) return undefined
   return findContextWindow(FALLBACK_MODELS, id)
+}
+
+/**
+ * Synchronous resolution with provenance, used by the session hot path and to
+ * correct the window the CLI reports. Returns undefined when nothing is known;
+ * callers must then fall back to the CLI's own model knowledge instead of
+ * pretending 200k is the real window.
+ */
+export function resolveKnownModelContextWindow(
+  modelId?: string
+): ResolvedContextWindow | undefined {
+  const custom = getUserModelContextWindow(modelId)
+  if (custom) return { window: custom, source: 'user' }
+  const id = modelId || getApiSettings().model
+  if (!id) return undefined
+  const cached = getCachedModelContextWindow(id)
+  if (cached !== undefined && cached > 0) return { window: cached, source: 'catalog' }
+  const providerId = getApiSettings().providerId || 'custom'
+  if (!isDefaultProvider(providerId, getApiCredentials().baseUrl)) return undefined
+  const preset = findContextWindow(FALLBACK_MODELS, id)
+  return preset !== undefined && preset > 0 ? { window: preset, source: 'preset' } : undefined
+}
+
+/** Network-capable resolution for the native bridge and future callers. */
+export async function resolveModelContextWindow(
+  modelId?: string
+): Promise<ResolvedContextWindow | undefined> {
+  const known = resolveKnownModelContextWindow(modelId)
+  if (known) return known
+  const window = await findModelContextWindow(modelId)
+  return window !== undefined && window > 0 ? { window, source: 'catalog' } : undefined
 }
 
 export async function getModels(force = false): Promise<ModelOption[]> {
@@ -511,16 +569,16 @@ export async function getModels(force = false): Promise<ModelOption[]> {
   let models: ModelOption[]
   try {
     const result = await requestModels(baseUrl, token)
-    models =
-      result.models.length > 0
-        ? result.models
-        : useFallbackCatalog
-          ? [...FALLBACK_MODELS]
-          : []
+    models = result.models
   } catch {
-    models = useFallbackCatalog ? [...FALLBACK_MODELS] : []
+    models = []
   }
-  if (model && !models.some((item) => item.id === model)) {
+  // The shipped catalog knows windows/pricing for this gateway even when its
+  // live list omits them; merge instead of replacing wholesale.
+  if (useFallbackCatalog) {
+    models = mergeModelCatalogs(models, FALLBACK_MODELS)
+  }
+  if (model && !findModelOption(models, model)) {
     const fallback = FALLBACK_MODELS.find((item) => item.id === model)
     models = [
       fallback || {
@@ -532,7 +590,11 @@ export async function getModels(force = false): Promise<ModelOption[]> {
     ]
   }
   for (const entry of custom) {
-    const index = models.findIndex((item) => item.id === entry.id)
+    const index = models.findIndex(
+      (item) =>
+        item.id === entry.id ||
+        normalizeModelKey(item.id) === normalizeModelKey(entry.id)
+    )
     if (index >= 0) {
       models[index] = {
         ...models[index],

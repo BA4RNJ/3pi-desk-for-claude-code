@@ -44,6 +44,15 @@ export interface TabTask {
   parentTaskId?: string
   outputFile?: string
   updatedAt: number
+  /** Tool-use block that spawned this subagent; joins task events to chat cards. */
+  toolUseId?: string
+  /** 1-based nesting depth reported by the SDK for local-agent tasks. */
+  spawnDepth?: number
+  isBackgrounded?: boolean
+  lastToolName?: string
+  toolUses?: number
+  durationMs?: number
+  totalTokens?: number
 }
 
 export interface SessionState {

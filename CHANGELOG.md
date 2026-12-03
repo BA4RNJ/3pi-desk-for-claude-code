@@ -7,6 +7,29 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The **cockpit** is now per chat: open it from the radar badge beside a chat tab or the
+  “驾驶舱” pill next to the chat title. It shows how many subagents are working, each subagent's
+  goal, type, elapsed time, live tool activity, nested depth, and an expandable tool-call/result
+  detail view. The previous all-tabs mission-control overview was removed.
+- The **context inspector** is now a plain-language “上下文用量” panel: a usage ring, remaining
+  window, cache hits, cost, a category breakdown, and the largest items. Unclear jargon
+  (“透视台”, “热点排行”, “内存”) and ambiguous labels were removed.
+
+### Fixed
+
+- Mission control and the context inspector were shipped without any CSS, leaving unstyled
+  components stacked on the page. Both panels now have complete light/dark layouts, inner
+  scrolling, and mobile fallbacks.
+
+- Context windows for third-party models no longer fall back to Claude Code's 200K
+  unknown-model default. Model discovery merges every catalog endpoint a provider exposes and
+  reads the common window fields (`limit.context`, `context_length`, `max_model_len`, nested
+  `model_info` blocks, and `1M`-style strings), the resolved window is applied before the first
+  turn and used to correct the CLI's report, and a user-set custom model window overrides both.
+  When nothing is known, the context inspector now shows “unknown” instead of a fabricated 200K.
+
 ## [0.4.5] - 2026-12-03
 
 ### Fixed

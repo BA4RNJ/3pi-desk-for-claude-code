@@ -140,7 +140,20 @@ export function taskFromEvent(message: DesktopEvent): TabTask | null {
       summary: message.summary ? String(message.summary) : undefined,
       parentTaskId: message.parent_task_id ? String(message.parent_task_id) : undefined,
       outputFile: message.output_file ? String(message.output_file) : undefined,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      toolUseId: message.tool_use_id ? String(message.tool_use_id) : undefined,
+      spawnDepth:
+        typeof message.spawn_depth === 'number' ? message.spawn_depth : undefined,
+      isBackgrounded:
+        typeof message.is_backgrounded === 'boolean'
+          ? message.is_backgrounded
+          : undefined,
+      lastToolName: message.last_tool_name
+        ? String(message.last_tool_name)
+        : undefined,
+      toolUses: Number(message.usage?.tool_uses || 0) || undefined,
+      durationMs: Number(message.usage?.duration_ms || 0) || undefined,
+      totalTokens: Number(message.usage?.total_tokens || 0) || undefined
     }
   }
   if (message.subtype === 'task_notification') {
@@ -158,7 +171,17 @@ export function taskFromEvent(message: DesktopEvent): TabTask | null {
       summary: message.summary ? String(message.summary) : undefined,
       parentTaskId: message.parent_task_id ? String(message.parent_task_id) : undefined,
       outputFile: message.output_file ? String(message.output_file) : undefined,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      toolUseId: message.tool_use_id ? String(message.tool_use_id) : undefined,
+      spawnDepth:
+        typeof message.spawn_depth === 'number' ? message.spawn_depth : undefined,
+      isBackgrounded:
+        typeof message.is_backgrounded === 'boolean'
+          ? message.is_backgrounded
+          : undefined,
+      toolUses: Number(message.usage?.tool_uses || 0) || undefined,
+      durationMs: Number(message.usage?.duration_ms || 0) || undefined,
+      totalTokens: Number(message.usage?.total_tokens || 0) || undefined
     }
   }
   return null

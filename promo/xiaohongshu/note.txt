@@ -1,0 +1,33 @@
+Claude Code 很强，但官方原生还是 CLI 为主；想接 DeepSeek / Kimi / GLM 这类 Anthropic 兼容 API，还得自己改环境变量和 settings.json。
+
+所以我做了个桌面版：3PI Desk for Claude Code。
+Claude Code 本身支持自定义接口，这个桌面版把它做成设置页；底层还是官方 Claude Agent SDK + CLI，不是套壳聊天。
+
+最核心的 5 点：
+
+① 第三方 API，填完就能用
+设置 → API 选 DeepSeek / Kimi / GLM / MiniMax / Ollama / 自定义，填 Base URL + Token，点“测试并获取模型”，自动写入 ~/.claude/settings.json。默认 OpenCode Go + deepseek-v4.1-flash。
+
+② 不是套壳，工作流还是 Claude Code
+官方 SDK + CLI；工作区、多标签、聊天记录、文件树都在。
+
+③ 权限确认不遮屏
+拒绝 / 允许一次 / 始终允许，都在输入框上方的行内卡片；计划审批、澄清问题也一样。
+
+④ 长对话更好读
+简洁/详细一键切；点“用户”只看自己说过的话，点任意一条跳回完整上下文；消息可原地编辑或撤回。
+
+⑤ 附件、扩展、后台
+图片、PDF、代码、CSV、SVG 直接拖；MCP、插件市场、Skills、Hooks、Agents 在界面管理；还能跑 claude --bg 后台会话。
+
+安全上：删会话先备份，不自动删聊天；API Key 只写本机 0600 文件，界面只显示掩码。
+
+下载在 GitHub Releases：
+Linux AppImage/deb；macOS arm64 dmg（未签名，首次右键打开）；Windows 走 WSL2/WSLg。
+安装包内置 Claude Code CLI，不用另装。
+
+MIT 开源，软件免费；API 按供应商计费。项目还在早期，bug 肯定有，欢迎提 issue。
+非 Anthropic 官方项目，CLI 使用/再分发遵循 Anthropic 条款。
+
+觉得有用的话，点个 star 就是最大支持 ⭐
+GitHub 搜：3pi-desk-for-claude-code

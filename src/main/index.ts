@@ -61,9 +61,8 @@ import { isWslEnvironment } from '../shared/environment'
 import { ensureMacPath } from './shell-path'
 import {
   findModelContextWindow,
-  getCachedModelContextWindow,
-  getFallbackModelContextWindow,
   getModels,
+  resolveKnownModelContextWindow,
   testApi
 } from './models'
 import { versionInfo } from './version'
@@ -530,18 +529,17 @@ function registerIpc(): void {
       }
       const preferences = getPreferences()
       const startedAt = Date.now()
-      // Resolve the window from local knowledge first (memory cache, then the
-      // catalog persisted by the last discovery, then the static fallback).
-      // Only when all three miss do we wait briefly for the live catalog — a
-      // couple of seconds is cheap compared with locking the whole session to
-      // Claude Code's 200k unknown-model default.
-      let contextWindow = getCachedModelContextWindow(options.model)
-      if (contextWindow === undefined) {
-        contextWindow = getFallbackModelContextWindow(options.model)
-      }
-      if (contextWindow === undefined) {
-        contextWindow = await findModelContextWindowFast(options.model)
-        if (contextWindow === undefined) {
+      // Resolve the window from local knowledge first (explicit user override,
+      // memory cache, persisted catalog, static provider fallback). Only when
+      // all miss do we wait briefly for live discovery — a couple of seconds is
+      // cheap compared with locking the whole session to Claude Code's 200k
+      // unknown-model default.
+      let resolution = resolveKnownModelContextWindow(options.model)
+      if (!resolution) {
+        const window = await findModelContextWindowFast(options.model)
+        if (window !== undefined) {
+          resolution = { window, source: 'catalog' }
+        } else {
           void findModelContextWindow(options.model).catch(() => undefined)
         }
       }
@@ -552,7 +550,8 @@ function registerIpc(): void {
         additionalDirectories: preferences.additionalDirectories,
         allowedTools: preferences.allowedTools,
         disallowedTools: preferences.disallowedTools,
-        contextWindow,
+        contextWindow: resolution?.window,
+        contextWindowSource: resolution?.source,
         apiProviderId: getApiSettings().providerId,
         webSearch: getWebSearchConfig()
       }
@@ -598,11 +597,12 @@ function registerIpc(): void {
   ipcMain.handle('session:setModel', async (_event, tabId: string, model: string) => {
     const manager = managerFor(tabId)
     if (!manager) throw new Error('Chat has not started.')
-    const contextWindow =
-      getCachedModelContextWindow(model) ??
-      (await findModelContextWindowFast(model)) ??
-      getFallbackModelContextWindow(model)
-    await manager.setModel(model, contextWindow)
+    let resolution = resolveKnownModelContextWindow(model)
+    if (!resolution) {
+      const window = await findModelContextWindowFast(model)
+      if (window !== undefined) resolution = { window, source: 'catalog' }
+    }
+    await manager.setModel(model, resolution?.window, resolution?.source)
   })
 
   ipcMain.handle(
