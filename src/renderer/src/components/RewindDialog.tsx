@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronDown, ChevronRight, FileCode2, RotateCcw, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { RewindPreview } from '../../../shared/types'
+import { relativeTo } from '../lib/format'
 import type { UIMessage } from '../types'
 import { DiffView } from './DiffView'
 
@@ -30,7 +31,6 @@ function collectEditsSinceMessage(
   )
   const slice = startIdx >= 0 ? messages.slice(startIdx) : messages
   const byFile = new Map<string, { before: string; after: string }>()
-  const prefix = cwd ? (cwd.endsWith('/') ? cwd : `${cwd}/`) : ''
 
   for (const msg of slice) {
     if (msg.role !== 'assistant') continue
@@ -43,7 +43,7 @@ function collectEditsSinceMessage(
             ? block.input.path
             : ''
       if (!rawPath) continue
-      const normPath = prefix && rawPath.startsWith(prefix) ? rawPath.slice(prefix.length) : rawPath
+      const normPath = relativeTo(cwd, rawPath) || rawPath
       if (block.name === 'Edit' || block.name === 'MultiEdit') {
         const oldStr = typeof block.input.old_string === 'string' ? block.input.old_string : ''
         const newStr = typeof block.input.new_string === 'string' ? block.input.new_string : ''

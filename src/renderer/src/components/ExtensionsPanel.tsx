@@ -26,6 +26,7 @@ import type {
   PluginEntry,
   PluginMarketplaceSnapshot
 } from '../../../shared/types'
+import { normalizePath } from '../lib/format'
 
 interface ExtensionsPanelProps {
   cwd: string
@@ -370,13 +371,16 @@ export function ExtensionsPanel({ cwd, home, tabId, onOpenPath }: ExtensionsPane
   const openEdit = async (path: string, kind: 'skill' | 'agent'): Promise<void> => {
     try {
       const file = await window.desk.readExtensionFile(path, cwd)
+      const normalized = normalizePath(path)
+      const parts = normalized.split('/')
+      const userRoot = home ? normalizePath(home) : ''
       setEditor({
         kind,
         creating: false,
         path,
-        name: path.split('/').at(-2) || path.split('/').at(-1) || 'extension',
+        name: parts.at(-2) || parts.at(-1) || 'extension',
         text: file.text,
-        scope: path.startsWith(`${home}/`) ? 'user' : 'project'
+        scope: userRoot && normalized.startsWith(`${userRoot}/`) ? 'user' : 'project'
       })
     } catch (editError) {
       setError(errorText(editError))
@@ -882,7 +886,7 @@ export function ExtensionsPanel({ cwd, home, tabId, onOpenPath }: ExtensionsPane
               <button
                 type="button"
                 className="mini-button"
-                onClick={() => onOpenPath(`${home}/.claude/settings.json`)}
+                onClick={() => onOpenPath(`${normalizePath(home)}/.claude/settings.json`)}
               >
                 打开用户设置
               </button>

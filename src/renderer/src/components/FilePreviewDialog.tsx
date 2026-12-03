@@ -1,6 +1,7 @@
 import { ExternalLink, FileCode2, FileText, Save, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FileContent, GitDiffResult } from '../../../shared/types'
+import { basename, relativeTo } from '../lib/format'
 import { DiffView } from './DiffView'
 
 interface FilePreviewDialogProps {
@@ -18,9 +19,8 @@ function sizeLabel(size: number): string {
 }
 
 function toRelativePath(cwd: string, target: string): string {
-  if (!target.startsWith('/')) return target
-  const prefix = cwd.endsWith('/') ? cwd : `${cwd}/`
-  return target.startsWith(prefix) ? target.slice(prefix.length) : target
+  const relative = relativeTo(cwd, target)
+  return relative || target
 }
 
 export function FilePreviewDialog({
@@ -119,7 +119,7 @@ export function FilePreviewDialog({
         </button>
         <div className="file-preview-header-row">
           <div>
-            <h2 className="file-preview-title">{path.split('/').at(-1)}</h2>
+            <h2 className="file-preview-title">{basename(path)}</h2>
             <p className="settings-page-sub file-preview-path" title={path}>
               {path}
               {content ? ` · ${sizeLabel(content.size)}` : ''}

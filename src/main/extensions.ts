@@ -522,7 +522,7 @@ export async function createExtensionFile(
 export async function deleteExtensionFile(path: string, cwd: string): Promise<void> {
   assertExtensionPath(path, cwd)
   if (path.endsWith('SKILL.md')) {
-    await fs.rm(path.replace(/\/SKILL\.md$/, ''), { recursive: true, force: true })
+    await fs.rm(path.replace(/[\\/]SKILL\.md$/, ''), { recursive: true, force: true })
     return
   }
   await fs.rm(path, { force: true })

@@ -1,7 +1,32 @@
 export function basename(path: string): string {
   if (!path) return ''
-  const parts = path.replace(/\/+$/, '').split('/')
-  return parts[parts.length - 1] || path
+  // Workspaces may be POSIX paths, Windows drive paths (`C:\work`) or UNC
+  // paths (`\\server\share`), so treat both separators as boundaries.
+  const trimmed = path.replace(/[\\/]+$/, '')
+  if (!trimmed) return path
+  const parts = trimmed.split(/[\\/]/)
+  return parts[parts.length - 1] || trimmed
+}
+
+/** Normalize a path for comparisons without touching the original string. */
+export function normalizePath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '')
+}
+
+/** Strip a workspace prefix from an absolute path; both separators accepted. */
+export function relativeTo(cwd: string | undefined, target: string): string {
+  if (!cwd) return target
+  const root = normalizePath(cwd)
+  if (!root) return target
+  const normalizedTarget = normalizePath(target)
+  // Drive-letter paths are case-insensitive on Windows.
+  const driveRoot = /^[a-zA-Z]:\//.test(root)
+  const left = driveRoot ? normalizedTarget.toLowerCase() : normalizedTarget
+  const right = driveRoot ? root.toLowerCase() : root
+  if (left === right) return ''
+  const prefix = `${right}/`
+  if (!left.startsWith(prefix)) return target
+  return target.slice(cwd.replace(/[\\/]+$/, '').length + 1)
 }
 
 export function relativeTime(timestamp: number): string {
